@@ -1,0 +1,84 @@
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "sqlite"
+    url = "file:./dev.db"
+}
+
+
+model User {
+    id String @id @default(cuid())
+    clerkId String @unique
+    email String @unique
+    firstName String?
+    lastName String?
+    avatar String?
+    subscriptionTier String @default("free") // free, pro, premium
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    stories Story[]
+
+    @@allow('create,read,update', true)
+}
+
+model Story {
+    id String @id @default(cuid())
+    title String
+    originalText String
+    status String @default("draft") // draft, generating, completed, failed
+    
+    // Story metadata
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+    
+    // User relationship
+    userId String
+    user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+    
+    // Story content
+    pages StoryPage[]
+    characters Character[]
+
+    @@allow('create,read,update,delete', auth() == user)
+}
+
+model Character {
+    id String @id @default(cuid())
+    name String
+    description String
+    imagePrompt String?
+    
+    storyId String
+    story Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+    
+    photos CharacterPhoto[]
+
+    @@allow('create,read,update,delete', auth() == story.user)
+}
+
+model CharacterPhoto {
+    id String @id @default(cuid())
+    filename String
+    description String?
+    
+    characterId String
+    character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+    @@allow('create,read,update,delete', auth() == character.story.user)
+}
+
+model StoryPage {
+    id String @id @default(cuid())
+    pageNumber Int
+    text String
+    imagePrompt String
+    imageUrl String?
+    
+    storyId String
+    story Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+
+    @@allow('create,read,update,delete', auth() == story.user)
+}

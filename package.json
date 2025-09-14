@@ -9,18 +9,21 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@clerk/clerk-react": "^5.47.0",
     "@google/genai": "^1.19.0",
-    "@headlessui/react": "^2.2.8",
-    "@tailwindcss/forms": "^0.5.10",
+    "@prisma/client": "^6.16.1",
     "@types/react-router-dom": "^5.3.3",
+    "@zenstackhq/runtime": "^2.19.0",
+    "@zenstackhq/swr": "^2.19.0",
+    "antd": "^5.27.3",
     "clsx": "^2.1.1",
-    "firebase": "^12.2.1",
     "framer-motion": "^12.23.12",
     "lucide-react": "^0.544.0",
+    "prisma": "^6.16.1",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-router-dom": "^7.9.1",
-    "tailwindcss": "^4.1.13"
+    "zenstack": "^2.19.0"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
