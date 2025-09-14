@@ -1,7 +1,26 @@
-import React, { useState, useRef, ChangeEvent } from 'react';
-import Button from './common/Button';
-import Card from './common/Card';
+import React, { useState } from 'react';
+import { 
+  Typography, 
+  Row, 
+  Col, 
+  Upload, 
+  Button, 
+  Input, 
+  Card, 
+  message,
+  Space
+} from 'antd';
+import { 
+  PlusOutlined, 
+  DeleteOutlined, 
+  CameraOutlined,
+  UserOutlined
+} from '@ant-design/icons';
+import type { UploadProps } from 'antd';
 import { CharacterImage } from '../types';
+
+const { Title, Paragraph } = Typography;
+const { TextArea } = Input;
 
 interface CharacterSetupScreenProps {
   onSubmit: (photos: CharacterImage[]) => void;
@@ -14,53 +33,49 @@ interface ImageSlot {
   description: string;
 }
 
-const PhotoIcon: React.FC<{ className?: string }> = ({ className }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-    </svg>
-);
-
-
 const CharacterSetupScreen: React.FC<CharacterSetupScreenProps> = ({ onSubmit }) => {
-  const [imageSlots, setImageSlots] = useState<ImageSlot[]>([{ id: Date.now(), file: null, previewUrl: null, description: '' }]);
-  const fileInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const [imageSlots, setImageSlots] = useState<ImageSlot[]>([
+    { id: Date.now(), file: null, previewUrl: null, description: '' }
+  ]);
 
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>, id: number) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImageSlots(prev =>
-          prev.map(slot =>
-            slot.id === id ? { ...slot, file, previewUrl: reader.result as string } : slot
-          )
-        );
-      };
-      reader.readAsDataURL(file);
-    }
+  const handleFileChange = (file: File, id: number) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setImageSlots(prev =>
+        prev.map(slot =>
+          slot.id === id ? { ...slot, file, previewUrl: reader.result as string } : slot
+        )
+      );
+    };
+    reader.readAsDataURL(file);
+    return false; // Prevent default upload behavior
   };
 
-  const handleDescriptionChange = (e: ChangeEvent<HTMLInputElement>, id: number) => {
-    const { value } = e.target;
-    setImageSlots(prev => prev.map(slot => (slot.id === id ? { ...slot, description: value } : slot)));
+  const handleDescriptionChange = (value: string, id: number) => {
+    setImageSlots(prev => 
+      prev.map(slot => slot.id === id ? { ...slot, description: value } : slot)
+    );
   };
 
   const handleAddSlot = () => {
     if (imageSlots.length < 3) {
-      setImageSlots(prev => [...prev, { id: Date.now(), file: null, previewUrl: null, description: '' }]);
+      setImageSlots(prev => [...prev, { 
+        id: Date.now(), 
+        file: null, 
+        previewUrl: null, 
+        description: '' 
+      }]);
     }
   };
 
   const handleRemoveSlot = (id: number) => {
-    setImageSlots(prev => prev.filter(slot => slot.id !== id));
-    const index = imageSlots.findIndex(s => s.id === id);
-    if (fileInputRefs.current[index]) {
-      fileInputRefs.current[index]!.value = '';
-    }
-  };
-
-  const handleUploadClick = (index: number) => {
-    fileInputRefs.current[index]?.click();
+    setImageSlots(prev => {
+      const filtered = prev.filter(slot => slot.id !== id);
+      // Always keep at least one empty slot
+      return filtered.length === 0 
+        ? [{ id: Date.now(), file: null, previewUrl: null, description: '' }]
+        : filtered;
+    });
   };
 
   const handleSubmit = () => {
@@ -68,71 +83,180 @@ const CharacterSetupScreen: React.FC<CharacterSetupScreenProps> = ({ onSubmit })
       .filter(slot => slot.file)
       .map(slot => ({ photo: slot.file!, description: slot.description }));
     
-    if (validImages.length > 0) {
-      onSubmit(validImages);
+    if (validImages.length === 0) {
+      message.error('Please upload at least one character photo!');
+      return;
     }
+
+    onSubmit(validImages);
   };
 
   const hasValidUploads = imageSlots.some(slot => slot.file);
 
-  return (
-    <Card className="text-center flex flex-col items-center w-full">
-      <h2 className="text-4xl font-bold text-teal-600 mb-2">Create Your Character</h2>
-      <p className="text-gray-600 mb-6">Upload up to 3 photos of a parent or loved one to be the hero of the story!</p>
-      
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full mb-6">
-        {imageSlots.map((slot, index) => (
-          <div key={slot.id} className="flex flex-col items-center gap-2 p-3 bg-gray-50 rounded-2xl border">
-            <div
-              className="relative w-full aspect-square bg-gray-100 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center cursor-pointer hover:border-teal-400 hover:bg-gray-50 transition"
-              onClick={() => handleUploadClick(index)}
-            >
-              {slot.previewUrl ? (
-                <img src={slot.previewUrl} alt="Character preview" className="w-full h-full object-cover rounded-xl" />
-              ) : (
-                <div className="text-center text-gray-500 flex flex-col items-center">
-                    <PhotoIcon className="w-12 h-12 mb-2"/>
-                    <span>Click to upload</span>
-                </div>
-              )}
-               {imageSlots.length > 1 && (
-                <button
-                  onClick={(e) => { e.stopPropagation(); handleRemoveSlot(slot.id); }}
-                  className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-7 h-7 flex items-center justify-center shadow-md hover:bg-red-600 transition"
-                  aria-label="Remove photo"
-                >
-                  &times;
-                </button>
-              )}
-            </div>
-            <input
-              type="file"
-              ref={el => { fileInputRefs.current[index] = el; }}
-              className="hidden"
-              accept="image/png, image/jpeg"
-              onChange={(e) => handleFileChange(e, slot.id)}
-            />
-            <input
-              type="text"
-              value={slot.description}
-              onChange={(e) => handleDescriptionChange(e, slot.id)}
-              placeholder="Add a simple description..."
-              className="w-full p-2 border border-gray-300 rounded-lg text-sm"
-              aria-label={`Description for photo ${index + 1}`}
-            />
-          </div>
-        ))}
-        {imageSlots.length < 3 && (
-            <button onClick={handleAddSlot} className="w-full aspect-square bg-gray-100 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center text-gray-500 hover:border-teal-400 hover:text-teal-500 transition">
-               <span className="text-4xl">+</span>
-            </button>
-        )}
-      </div>
+  const createUploadProps = (slotId: number): UploadProps => ({
+    accept: 'image/*',
+    showUploadList: false,
+    beforeUpload: (file) => {
+      handleFileChange(file, slotId);
+      return false; // Prevent auto upload
+    },
+    onChange: () => {}, // Required to prevent console warnings
+  });
 
-      <Button onClick={handleSubmit} disabled={!hasValidUploads} variant="secondary">
-        Generate My Storybook!
-      </Button>
-    </Card>
+  return (
+    <div style={{ padding: '3rem', textAlign: 'center', maxWidth: '900px', margin: '0 auto' }}>
+      <UserOutlined style={{ fontSize: '3rem', color: '#1890ff', marginBottom: '1rem' }} />
+      
+      <Title level={2} style={{ color: '#1890ff', marginBottom: '0.5rem' }}>
+        Create Your Character
+      </Title>
+      
+      <Paragraph style={{ fontSize: '1.1rem', color: '#595959', marginBottom: '3rem' }}>
+        Upload up to 3 photos of a parent or loved one to be the hero of the story!
+      </Paragraph>
+
+      <Row gutter={[24, 24]} style={{ marginBottom: '3rem' }}>
+        {imageSlots.map((slot) => (
+          <Col key={slot.id} xs={24} md={8}>
+            <Card 
+              style={{ 
+                height: '100%',
+                backgroundColor: '#fafafa',
+                border: '2px dashed #d9d9d9'
+              }}
+              styles={{ body: { padding: '1rem' } }}
+            >
+              <div style={{ marginBottom: '1rem' }}>
+                {slot.previewUrl ? (
+                  <div style={{ position: 'relative' }}>
+                    <img 
+                      src={slot.previewUrl} 
+                      alt="Character preview" 
+                      style={{ 
+                        width: '100%', 
+                        height: '200px', 
+                        objectFit: 'cover',
+                        borderRadius: '8px'
+                      }} 
+                    />
+                    <Button
+                      type="primary"
+                      danger
+                      shape="circle"
+                      size="small"
+                      icon={<DeleteOutlined />}
+                      onClick={() => handleRemoveSlot(slot.id)}
+                      style={{
+                        position: 'absolute',
+                        top: '-8px',
+                        right: '-8px'
+                      }}
+                      title="Remove photo"
+                    />
+                  </div>
+                ) : (
+                  <Upload
+                    {...createUploadProps(slot.id)}
+                  >
+                    <div style={{
+                      height: '200px',
+                      border: '2px dashed #d9d9d9',
+                      borderRadius: '8px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      backgroundColor: 'white',
+                      transition: 'all 0.3s'
+                    }}>
+                      <CameraOutlined style={{ fontSize: '2rem', color: '#bfbfbf', marginBottom: '0.5rem' }} />
+                      <div style={{ color: '#bfbfbf' }}>Click to upload</div>
+                      <div style={{ color: '#bfbfbf', fontSize: '0.8rem', marginTop: '0.5rem' }}>
+                        PNG, JPG up to 10MB
+                      </div>
+                    </div>
+                  </Upload>
+                )}
+              </div>
+
+              <TextArea
+                placeholder="Add a simple description... (e.g., 'Mom in her favorite dress')"
+                value={slot.description}
+                onChange={(e) => handleDescriptionChange(e.target.value, slot.id)}
+                rows={3}
+                maxLength={100}
+                showCount
+                style={{ fontSize: '0.9rem' }}
+              />
+            </Card>
+          </Col>
+        ))}
+
+        {imageSlots.length < 3 && (
+          <Col xs={24} md={8}>
+            <Card 
+              style={{ 
+                height: '100%',
+                cursor: 'pointer',
+                border: '2px dashed #1890ff',
+                backgroundColor: '#f6ffed'
+              }}
+              styles={{ 
+                body: {
+                  padding: '1rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '280px'
+                }
+              }}
+              onClick={handleAddSlot}
+              hoverable
+            >
+              <div style={{ textAlign: 'center', color: '#1890ff' }}>
+                <PlusOutlined style={{ fontSize: '3rem', marginBottom: '1rem' }} />
+                <div style={{ fontSize: '1.1rem', fontWeight: 500 }}>
+                  Add Another Photo
+                </div>
+                <div style={{ fontSize: '0.9rem', opacity: 0.8, marginTop: '0.5rem' }}>
+                  {3 - imageSlots.length} slots remaining
+                </div>
+              </div>
+            </Card>
+          </Col>
+        )}
+      </Row>
+
+      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <div style={{ 
+          padding: '1rem', 
+          backgroundColor: '#e6f7ff', 
+          borderRadius: '8px',
+          border: '1px solid #91d5ff'
+        }}>
+          <Paragraph style={{ margin: 0, color: '#0050b3', fontSize: '0.9rem' }}>
+            💡 <strong>Tips:</strong> Use clear, well-lit photos showing the person's face. 
+            Multiple photos help create better illustrations!
+          </Paragraph>
+        </div>
+
+        <Button 
+          type="primary"
+          size="large"
+          onClick={handleSubmit}
+          disabled={!hasValidUploads}
+          style={{ 
+            minWidth: '250px',
+            height: '50px',
+            fontSize: '1.1rem',
+            fontWeight: 500
+          }}
+        >
+          Generate My Storybook! 🎨
+        </Button>
+      </Space>
+    </div>
   );
 };
 

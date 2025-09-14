@@ -1,47 +1,32 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { 
+  Typography, 
+  Button, 
+  Space, 
+  Card, 
+  Row, 
+  Col, 
+  Progress,
+  Tooltip,
+  message
+} from 'antd';
+import { 
+  LeftOutlined, 
+  RightOutlined, 
+  SoundOutlined,
+  FullscreenOutlined,
+  FullscreenExitOutlined,
+  DownloadOutlined,
+  BookOutlined
+} from '@ant-design/icons';
 import { Storybook } from '../types';
-import Button from './common/Button';
+
+const { Title, Paragraph, Text } = Typography;
 
 interface StorybookReaderProps {
   storybook: Storybook;
   onRestart: () => void;
 }
-
-const ArrowLeftIcon: React.FC<{className?: string}> = ({className}) => (
-  <svg className={className} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-  </svg>
-);
-
-const ArrowRightIcon: React.FC<{className?: string}> = ({className}) => (
-  <svg className={className} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-  </svg>
-);
-
-const SoundIcon: React.FC<{className?: string}> = ({className}) => (
-  <svg className={className} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
-  </svg>
-);
-
-const FullScreenIcon: React.FC<{ className?: string }> = ({ className }) => (
-    <svg className={className} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 1v4m0 0h-4m4 0l-5-5" />
-    </svg>
-);
-
-const ExitFullScreenIcon: React.FC<{ className?: string }> = ({ className }) => (
-    <svg className={className} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 4H4v4m12 0V4h-4M8 20H4v-4m12 0v4h-4" />
-    </svg>
-);
-
-const DownloadIcon: React.FC<{ className?: string }> = ({ className }) => (
-    <svg className={className} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-    </svg>
-);
 
 const StorybookReader: React.FC<StorybookReaderProps> = ({ storybook, onRestart }) => {
   const [currentPage, setCurrentPage] = useState(0);
@@ -71,20 +56,27 @@ const StorybookReader: React.FC<StorybookReaderProps> = ({ storybook, onRestart 
     setIsReading(false);
     setHighlightedWordIndex(-1);
   }, []);
-  
+
   const speak = useCallback((text: string) => {
     if (speechSynthesis.speaking) {
       cancelSpeech();
       return;
     }
-    
+
+    if (!window.speechSynthesis) {
+      message.error('Speech synthesis not supported in this browser');
+      return;
+    }
+
     const utterance = new SpeechSynthesisUtterance(text);
-    
+    utterance.rate = 0.8;
+    utterance.pitch = 1.1;
+
     utterance.onstart = () => {
       setIsReading(true);
       setHighlightedWordIndex(0);
     };
-    
+
     utterance.onboundary = (event) => {
       const charIndex = event.charIndex;
       let wordIndex = -1;
@@ -98,26 +90,27 @@ const StorybookReader: React.FC<StorybookReaderProps> = ({ storybook, onRestart 
         setHighlightedWordIndex(wordIndex);
       }
     };
-    
+
     utterance.onend = () => {
       setIsReading(false);
       setHighlightedWordIndex(-1);
     };
-    
+
     utterance.onerror = () => {
       setIsReading(false);
       setHighlightedWordIndex(-1);
+      message.error('Error reading text aloud');
     };
 
     speechSynthesis.speak(utterance);
   }, [cancelSpeech, wordBoundaries]);
-  
+
   useEffect(() => {
-      return () => {
-          cancelSpeech();
-      }
+    return () => {
+      cancelSpeech();
+    };
   }, [cancelSpeech]);
-  
+
   const handleFullScreenChange = useCallback(() => {
     setIsFullScreen(!!document.fullscreenElement);
   }, []);
@@ -127,20 +120,22 @@ const StorybookReader: React.FC<StorybookReaderProps> = ({ storybook, onRestart 
     return () => document.removeEventListener('fullscreenchange', handleFullScreenChange);
   }, [handleFullScreenChange]);
 
-  const toggleFullScreen = () => {
-    if (!document.fullscreenElement) {
-      storybookContainerRef.current?.requestFullscreen().catch(err => {
-        console.error(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
-      });
-    } else {
-      document.exitFullscreen();
+  const toggleFullScreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await storybookContainerRef.current?.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch (err) {
+      message.error('Unable to toggle fullscreen mode');
     }
   };
-  
-  const handleDownload = () => {
-      window.print();
-  };
 
+  const handleDownload = () => {
+    message.info('Preparing your storybook for download...');
+    setTimeout(() => window.print(), 500);
+  };
 
   const goToNextPage = () => {
     if (currentPage < storybook.pages.length - 1) {
@@ -155,78 +150,281 @@ const StorybookReader: React.FC<StorybookReaderProps> = ({ storybook, onRestart 
       cancelSpeech();
     }
   };
-  
-  if (!page) return <div>Story page not found!</div>;
+
+  if (!page) {
+    return (
+      <div style={{ textAlign: 'center', padding: '3rem' }}>
+        <Text type="danger" style={{ fontSize: '1.2rem' }}>
+          Story page not found!
+        </Text>
+      </div>
+    );
+  }
+
+  const progressPercent = ((currentPage + 1) / storybook.pages.length) * 100;
 
   return (
     <>
-      <div className="hidden print:block">
-        <div className="text-center p-8">
-            <h1 className="text-5xl font-bold font-display">{storybook.title}</h1>
-            <p className="text-xl mt-2">A story brought to life by you and AI.</p>
+      {/* Print Styles */}
+      <div style={{ display: 'none' }} className="print-only">
+        <div style={{ textAlign: 'center', padding: '3rem' }}>
+          <Title level={1} style={{ fontSize: '3rem', marginBottom: '1rem' }}>
+            {storybook.title}
+          </Title>
+          <Paragraph style={{ fontSize: '1.2rem' }}>
+            A story brought to life by you and AI.
+          </Paragraph>
         </div>
         {storybook.pages.map((p) => (
-          <div key={`print-${p.pageNumber}`} className="w-full h-[100vh] p-12 flex flex-col items-center justify-center gap-8 page-break">
+          <div 
+            key={`print-${p.pageNumber}`} 
+            style={{ 
+              width: '100%', 
+              minHeight: '100vh', 
+              padding: '3rem', 
+              display: 'flex', 
+              flexDirection: 'column', 
+              alignItems: 'center', 
+              justifyContent: 'center', 
+              gap: '2rem',
+              pageBreakAfter: 'always'
+            }}
+          >
             {p.imageUrl && (
-              <img src={p.imageUrl} alt={`Illustration for page ${p.pageNumber}`} className="max-w-[65%] max-h-[60%] object-contain rounded-lg shadow-2xl" />
+              <img 
+                src={p.imageUrl} 
+                alt={`Illustration for page ${p.pageNumber}`} 
+                style={{ 
+                  maxWidth: '65%', 
+                  maxHeight: '60%', 
+                  objectFit: 'contain',
+                  borderRadius: '8px',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.3)'
+                }} 
+              />
             )}
-            <p className="text-center text-2xl leading-relaxed max-w-prose">{p.text}</p>
-            <div className="absolute bottom-6 text-lg font-bold">{p.pageNumber}</div>
+            <Paragraph style={{ 
+              textAlign: 'center', 
+              fontSize: '1.5rem', 
+              lineHeight: '1.8',
+              maxWidth: '600px'
+            }}>
+              {p.text}
+            </Paragraph>
+            <div style={{ 
+              position: 'absolute', 
+              bottom: '2rem', 
+              fontSize: '1.2rem', 
+              fontWeight: 'bold' 
+            }}>
+              {p.pageNumber}
+            </div>
           </div>
         ))}
       </div>
 
-      <div ref={storybookContainerRef} className="w-full bg-cream-100 print:hidden transition-all duration-300 fullscreen:p-8 fullscreen:bg-cream-100">
-        <h1 className="text-4xl md:text-5xl font-bold text-center text-teal-600 mb-4">{storybook.title}</h1>
-        <div className="bg-white rounded-3xl shadow-2xl p-4 sm:p-6 flex flex-col md:flex-row gap-6 items-center relative">
-            <div className="absolute top-4 right-4 flex gap-2 z-10">
-                <button onClick={toggleFullScreen} className="p-2 rounded-full bg-gray-100 hover:bg-gray-200 transition" aria-label="Toggle Fullscreen">
-                    {isFullScreen ? <ExitFullScreenIcon className="w-6 h-6"/> : <FullScreenIcon className="w-6 h-6"/>}
-                </button>
-                <button onClick={handleDownload} className="p-2 rounded-full bg-gray-100 hover:bg-gray-200 transition" aria-label="Download as PDF">
-                    <DownloadIcon className="w-6 h-6"/>
-                </button>
-            </div>
+      {/* Main Reader Interface */}
+      <div 
+        ref={storybookContainerRef} 
+        style={{ 
+          minHeight: '100vh',
+          backgroundColor: '#f0f2f5',
+          padding: isFullScreen ? '2rem' : '1rem'
+        }}
+        className="print-hidden"
+      >
+        <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
+          {/* Header */}
+          <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
+            <Title level={2} style={{ color: '#1890ff', marginBottom: '0.5rem' }}>
+              📚 {storybook.title}
+            </Title>
+            <Text type="secondary" style={{ fontSize: '1.1rem' }}>
+              A story brought to life by you and AI
+            </Text>
+          </div>
 
-            <div className="relative w-full md:w-1/2 aspect-[4/3]">
-                {page.imageUrl ? (
-                    <img src={page.imageUrl} alt={`Illustration for page ${page.pageNumber}`} className="rounded-2xl w-full h-full object-cover shadow-lg"/>
-                ) : (
-                    <div className="w-full h-full bg-gray-200 rounded-2xl flex items-center justify-center">
-                        <p>Image loading...</p>
+          {/* Progress Bar */}
+          <div style={{ marginBottom: '2rem' }}>
+            <Progress 
+              percent={progressPercent} 
+              showInfo={false}
+              strokeColor={{
+                '0%': '#108ee9',
+                '100%': '#87d068',
+              }}
+            />
+            <Text style={{ display: 'block', textAlign: 'center', marginTop: '0.5rem', color: '#666' }}>
+              Page {currentPage + 1} of {storybook.pages.length}
+            </Text>
+          </div>
+
+          {/* Main Storybook Card */}
+          <Card 
+            style={{ 
+              borderRadius: '16px',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.1)',
+              marginBottom: '2rem'
+            }}
+            styles={{ body: { padding: '2rem' } }}
+            extra={
+              <Space>
+                <Tooltip title="Toggle Fullscreen">
+                  <Button 
+                    type="text" 
+                    icon={isFullScreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
+                    onClick={toggleFullScreen}
+                  />
+                </Tooltip>
+                <Tooltip title="Download/Print">
+                  <Button 
+                    type="text" 
+                    icon={<DownloadOutlined />}
+                    onClick={handleDownload}
+                  />
+                </Tooltip>
+              </Space>
+            }
+          >
+            <Row gutter={[32, 32]} align="middle">
+              {/* Image Section */}
+              <Col xs={24} lg={12}>
+                <div style={{ 
+                  width: '100%',
+                  aspectRatio: '4/3',
+                  borderRadius: '12px',
+                  overflow: 'hidden',
+                  backgroundColor: '#f5f5f5',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  {page.imageUrl ? (
+                    <img 
+                      src={page.imageUrl} 
+                      alt={`Illustration for page ${page.pageNumber}`} 
+                      style={{ 
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover'
+                      }}
+                    />
+                  ) : (
+                    <div style={{ textAlign: 'center', color: '#999' }}>
+                      <BookOutlined style={{ fontSize: '3rem', marginBottom: '1rem' }} />
+                      <div>Image loading...</div>
                     </div>
-                )}
-            </div>
-            <div className="w-full md:w-1/2 flex flex-col justify-between self-stretch">
-            <p className="text-gray-700 text-lg md:text-xl leading-relaxed mb-4 flex-grow">
-                {words.map((word, index) => (
-                <span key={index} className={`px-1 py-0.5 rounded transition-colors duration-200 ${
-                    index === highlightedWordIndex ? 'bg-amber-200' : 'bg-transparent'
-                    }`}>
-                    {word}{' '}
-                </span>
-                ))}
-            </p>
-                <div className="flex items-center justify-between">
-                    <Button onClick={goToPrevPage} disabled={currentPage === 0} className="!p-3 !rounded-full" aria-label="Previous Page">
-                        <ArrowLeftIcon className="w-6 h-6" />
-                    </Button>
-                    <div className="flex items-center gap-4">
-                    <button onClick={() => speak(page.text)} className={`p-3 rounded-full transition ${isReading ? 'bg-amber-400 text-white animate-pulse' : 'bg-gray-200 hover:bg-gray-300'}`} aria-label="Read Aloud">
-                        <SoundIcon className="w-6 h-6"/>
-                    </button>
-                    <span className="text-gray-500 font-bold">{currentPage + 1} / {storybook.pages.length}</span>
-                    </div>
-                    <Button onClick={goToNextPage} disabled={currentPage === storybook.pages.length - 1} className="!p-3 !rounded-full" aria-label="Next Page">
-                        <ArrowRightIcon className="w-6 h-6" />
-                    </Button>
+                  )}
                 </div>
-            </div>
+              </Col>
+
+              {/* Text Section */}
+              <Col xs={24} lg={12}>
+                <div style={{ 
+                  display: 'flex', 
+                  flexDirection: 'column', 
+                  height: '100%',
+                  minHeight: '300px'
+                }}>
+                  {/* Story Text */}
+                  <div style={{ 
+                    flex: 1,
+                    marginBottom: '2rem',
+                    fontSize: '1.1rem',
+                    lineHeight: '1.8',
+                    color: '#333'
+                  }}>
+                    {words.map((word, index) => (
+                      <span 
+                        key={index} 
+                        style={{
+                          backgroundColor: index === highlightedWordIndex ? '#fff2b8' : 'transparent',
+                          padding: '2px 1px',
+                          borderRadius: '2px',
+                          transition: 'background-color 0.2s'
+                        }}
+                      >
+                        {word}{' '}
+                      </span>
+                    ))}
+                  </div>
+
+                  {/* Controls */}
+                  <div style={{ 
+                    display: 'flex', 
+                    justifyContent: 'space-between', 
+                    alignItems: 'center',
+                    borderTop: '1px solid #f0f0f0',
+                    paddingTop: '1rem'
+                  }}>
+                    <Button 
+                      type="default"
+                      icon={<LeftOutlined />}
+                      onClick={goToPrevPage}
+                      disabled={currentPage === 0}
+                      size="large"
+                    >
+                      Previous
+                    </Button>
+
+                    <Space>
+                      <Tooltip title={isReading ? "Stop reading" : "Read aloud"}>
+                        <Button 
+                          type={isReading ? "primary" : "default"}
+                          icon={<SoundOutlined />}
+                          onClick={() => speak(page.text)}
+                          size="large"
+                          loading={isReading}
+                          style={{ 
+                            backgroundColor: isReading ? '#ff7a45' : undefined,
+                            borderColor: isReading ? '#ff7a45' : undefined
+                          }}
+                        />
+                      </Tooltip>
+                    </Space>
+
+                    <Button 
+                      type="default"
+                      icon={<RightOutlined />}
+                      onClick={goToNextPage}
+                      disabled={currentPage === storybook.pages.length - 1}
+                      size="large"
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              </Col>
+            </Row>
+          </Card>
+
+          {/* Footer Actions */}
+          <div style={{ textAlign: 'center' }}>
+            <Button 
+              type="primary" 
+              size="large"
+              onClick={onRestart}
+              style={{ 
+                minWidth: '200px',
+                height: '50px',
+                fontSize: '1.1rem'
+              }}
+            >
+              Create Another Story ✨
+            </Button>
+          </div>
         </div>
-        <div className="text-center mt-8">
-            <Button onClick={onRestart} variant="secondary">Create Another Story</Button>
-        </div>
-    </div>
+      </div>
+
+      <style jsx>{`
+        @media print {
+          .print-hidden { display: none !important; }
+          .print-only { display: block !important; }
+        }
+        @media screen {
+          .print-only { display: none !important; }
+        }
+      `}</style>
     </>
   );
 };
