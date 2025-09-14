@@ -77,7 +77,14 @@ const StoryCreator: React.FC = () => {
       case AppState.GENERATING:
         return <GenerationScreen progress={progress} />;
       case AppState.VIEWING_STORY:
-        return storybook && <StorybookReader storybook={storybook} onRestart={handleRestart} />;
+        return storybook && (
+          <StorybookReader 
+            storybook={storybook} 
+            originalText={storyText}
+            characterImages={characterImages}
+            onRestart={handleRestart} 
+          />
+        );
       default:
         return <StoryInputScreen onSubmit={handleStorySubmit} />;
     }

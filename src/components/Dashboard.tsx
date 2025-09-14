@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Layout, 
   Menu, 
@@ -11,7 +11,9 @@ import {
   Avatar,
   Dropdown,
   Divider,
-  Empty
+  Empty,
+  message,
+  Popconfirm
 } from 'antd';
 import { 
   PlusOutlined, 
@@ -19,18 +21,26 @@ import {
   UserOutlined,
   SettingOutlined,
   LogoutOutlined,
-  DashboardOutlined
+  DashboardOutlined,
+  EyeOutlined,
+  EditOutlined,
+  DeleteOutlined
 } from '@ant-design/icons';
 import { UserButton, useUser } from '@clerk/clerk-react';
 import { useNavigate } from 'react-router-dom';
+import { ApiStoryService } from '../services/apiStoryService';
 
 const { Header, Content, Sider } = Layout;
 const { Title, Text } = Typography;
 
 const Dashboard: React.FC = () => {
   const [selectedKey, setSelectedKey] = useState('dashboard');
+  const [stories, setStories] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
   const { user } = useUser();
   const navigate = useNavigate();
+
+  const storyService = new ApiStoryService();
 
   const menuItems = [
     {
@@ -50,22 +60,46 @@ const Dashboard: React.FC = () => {
     },
   ];
 
-  const mockStories = [
-    {
-      id: '1',
-      title: 'The Adventures of Bella',
-      status: 'completed',
-      createdAt: '2024-01-15',
-      pages: 8
-    },
-    {
-      id: '2',
-      title: 'Tommy\'s Space Journey',
-      status: 'generating',
-      createdAt: '2024-01-14',
-      pages: 5
+  useEffect(() => {
+    if (user?.id) {
+      loadUserStories();
     }
-  ];
+  }, [user?.id]);
+
+  const loadUserStories = async () => {
+    try {
+      setLoading(true);
+      const userStories = await storyService.getUserStories(user?.id!);
+      setStories(userStories);
+    } catch (error) {
+      console.error('Error loading stories:', error);
+      message.error('Failed to load stories');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleViewStory = (storyId: string) => {
+    navigate(`/story/${storyId}`);
+  };
+
+  const handleEditStory = (storyId: string) => {
+    navigate(`/edit/${storyId}`);
+  };
+
+  const handleDeleteStory = async (storyId: string) => {
+    try {
+      setLoading(true);
+      await storyService.deleteStory(storyId, user?.id!);
+      message.success('Story deleted successfully');
+      await loadUserStories(); // Reload stories
+    } catch (error) {
+      console.error('Error deleting story:', error);
+      message.error('Failed to delete story');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const renderContent = () => {
     switch (selectedKey) {
@@ -104,7 +138,7 @@ const Dashboard: React.FC = () => {
                 <Card>
                   <div style={{ textAlign: 'center' }}>
                     <Title level={3} style={{ color: '#1890ff', margin: 0 }}>
-                      {mockStories.length}
+                      {stories.length}
                     </Title>
                     <Text type="secondary">Total Stories</Text>
                   </div>
@@ -114,7 +148,7 @@ const Dashboard: React.FC = () => {
                 <Card>
                   <div style={{ textAlign: 'center' }}>
                     <Title level={3} style={{ color: '#52c41a', margin: 0 }}>
-                      {mockStories.filter(s => s.status === 'completed').length}
+                      {stories.filter(s => s.status === 'completed').length}
                     </Title>
                     <Text type="secondary">Completed</Text>
                   </div>
@@ -124,7 +158,7 @@ const Dashboard: React.FC = () => {
                 <Card>
                   <div style={{ textAlign: 'center' }}>
                     <Title level={3} style={{ color: '#faad14', margin: 0 }}>
-                      {mockStories.filter(s => s.status === 'generating').length}
+                      {stories.filter(s => s.status === 'generating').length}
                     </Title>
                     <Text type="secondary">In Progress</Text>
                   </div>
@@ -132,27 +166,61 @@ const Dashboard: React.FC = () => {
               </Col>
             </Row>
 
-            <Card title="Recent Stories">
-              {mockStories.length > 0 ? (
+            <Card title="Recent Stories" loading={loading}>
+              {stories.length > 0 ? (
                 <Row gutter={[16, 16]}>
-                  {mockStories.map(story => (
+                  {stories.slice(0, 6).map(story => (
                     <Col key={story.id} xs={24} sm={12} md={8}>
                       <Card 
                         size="small"
                         hoverable
                         actions={[
-                          <Button type="text" size="small">View</Button>,
-                          <Button type="text" size="small">Edit</Button>
+                          <Button 
+                            type="text" 
+                            size="small"
+                            icon={<EyeOutlined />}
+                            onClick={() => handleViewStory(story.id)}
+                          >
+                            View
+                          </Button>,
+                          <Button 
+                            type="text" 
+                            size="small"
+                            icon={<EditOutlined />}
+                            onClick={() => handleEditStory(story.id)}
+                          >
+                            Edit
+                          </Button>,
+                          <Popconfirm
+                            title="Delete story?"
+                            description="This action cannot be undone."
+                            onConfirm={() => handleDeleteStory(story.id)}
+                            okText="Delete"
+                            cancelText="Cancel"
+                          >
+                            <Button 
+                              type="text" 
+                              size="small"
+                              danger
+                              icon={<DeleteOutlined />}
+                            >
+                              Delete
+                            </Button>
+                          </Popconfirm>
                         ]}
                       >
                         <Card.Meta
                           title={story.title}
                           description={
                             <div>
-                              <Text type="secondary">{story.pages} pages</Text>
+                              <Text type="secondary">{story.pages?.length || 0} pages</Text>
                               <br />
                               <Text type="secondary">
                                 Status: {story.status === 'completed' ? '✅ Complete' : '🔄 Generating'}
+                              </Text>
+                              <br />
+                              <Text type="secondary">
+                                {new Date(story.createdAt).toLocaleDateString()}
                               </Text>
                             </div>
                           }
@@ -180,10 +248,10 @@ const Dashboard: React.FC = () => {
 
       case 'stories':
         return (
-          <Card title="My Story Library">
-            {mockStories.length > 0 ? (
+          <Card title="My Story Library" loading={loading}>
+            {stories.length > 0 ? (
               <div>
-                {mockStories.map(story => (
+                {stories.map(story => (
                   <Card key={story.id} style={{ marginBottom: '1rem' }} size="small">
                     <Row justify="space-between" align="middle">
                       <Col>
@@ -191,14 +259,34 @@ const Dashboard: React.FC = () => {
                           {story.title}
                         </Title>
                         <Text type="secondary">
-                          Created on {story.createdAt} • {story.pages} pages • {story.status}
+                          Created on {new Date(story.createdAt).toLocaleDateString()} • {story.pages?.length || 0} pages • {story.status}
                         </Text>
                       </Col>
                       <Col>
                         <Space>
-                          <Button>View</Button>
-                          <Button>Download</Button>
-                          <Button danger>Delete</Button>
+                          <Button 
+                            icon={<EyeOutlined />}
+                            onClick={() => handleViewStory(story.id)}
+                          >
+                            View
+                          </Button>
+                          <Button 
+                            icon={<EditOutlined />}
+                            onClick={() => handleEditStory(story.id)}
+                          >
+                            Edit
+                          </Button>
+                          <Popconfirm
+                            title="Delete story?"
+                            description="This action cannot be undone."
+                            onConfirm={() => handleDeleteStory(story.id)}
+                            okText="Delete"
+                            cancelText="Cancel"
+                          >
+                            <Button danger icon={<DeleteOutlined />}>
+                              Delete
+                            </Button>
+                          </Popconfirm>
                         </Space>
                       </Col>
                     </Row>

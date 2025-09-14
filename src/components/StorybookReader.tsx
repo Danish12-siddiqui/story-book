@@ -1,13 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { 
-  Typography, 
   Button, 
-  Space, 
-  Card, 
-  Row, 
-  Col, 
-  Progress,
-  Tooltip,
+  Typography,
   message
 } from 'antd';
 import { 
@@ -17,23 +11,40 @@ import {
   FullscreenOutlined,
   FullscreenExitOutlined,
   DownloadOutlined,
-  BookOutlined
+  HomeOutlined,
+  PauseCircleOutlined,
+  DeleteOutlined,
+  CheckCircleOutlined
 } from '@ant-design/icons';
-import { Storybook } from '../types';
+import { Storybook, CharacterImage } from '../types';
+import { ApiStoryService, storybookToSaveData } from '../services/apiStoryService';
+import { useUser } from '@clerk/clerk-react';
 
-const { Title, Paragraph, Text } = Typography;
+const { Title, Text } = Typography;
 
 interface StorybookReaderProps {
   storybook: Storybook;
+  originalText: string;
+  characterImages: CharacterImage[];
   onRestart: () => void;
 }
 
-const StorybookReader: React.FC<StorybookReaderProps> = ({ storybook, onRestart }) => {
+const StorybookReader: React.FC<StorybookReaderProps> = ({ 
+  storybook, 
+  originalText, 
+  characterImages, 
+  onRestart 
+}) => {
+  const { user } = useUser();
   const [currentPage, setCurrentPage] = useState(0);
   const [isReading, setIsReading] = useState(false);
   const [highlightedWordIndex, setHighlightedWordIndex] = useState(-1);
   const [isFullScreen, setIsFullScreen] = useState(false);
+  const [showControls, setShowControls] = useState(true);
+  const [isSaved, setIsSaved] = useState(false);
+  const [storyId, setStoryId] = useState<string | null>(null);
   const storybookContainerRef = useRef<HTMLDivElement>(null);
+  const hideControlsTimeout = useRef<NodeJS.Timeout | null>(null);
 
   const page = storybook.pages[currentPage];
 
@@ -48,6 +59,30 @@ const StorybookReader: React.FC<StorybookReaderProps> = ({ storybook, onRestart 
     });
     return { words, wordBoundaries };
   }, [page?.text]);
+
+  // Auto-hide controls after 3 seconds of inactivity
+  const resetHideTimer = useCallback(() => {
+    setShowControls(true);
+    if (hideControlsTimeout.current) {
+      clearTimeout(hideControlsTimeout.current);
+    }
+    hideControlsTimeout.current = setTimeout(() => {
+      setShowControls(false);
+    }, 3000);
+  }, []);
+
+  const handleMouseMove = useCallback(() => {
+    resetHideTimer();
+  }, [resetHideTimer]);
+
+  useEffect(() => {
+    resetHideTimer();
+    return () => {
+      if (hideControlsTimeout.current) {
+        clearTimeout(hideControlsTimeout.current);
+      }
+    };
+  }, [resetHideTimer]);
 
   const cancelSpeech = useCallback(() => {
     if (speechSynthesis.speaking) {
@@ -70,7 +105,7 @@ const StorybookReader: React.FC<StorybookReaderProps> = ({ storybook, onRestart 
 
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.rate = 0.8;
-    utterance.pitch = 1.1;
+    utterance.pitch = 1.0;
 
     utterance.onstart = () => {
       setIsReading(true);
@@ -99,7 +134,6 @@ const StorybookReader: React.FC<StorybookReaderProps> = ({ storybook, onRestart 
     utterance.onerror = () => {
       setIsReading(false);
       setHighlightedWordIndex(-1);
-      message.error('Error reading text aloud');
     };
 
     speechSynthesis.speak(utterance);
@@ -133,51 +167,115 @@ const StorybookReader: React.FC<StorybookReaderProps> = ({ storybook, onRestart 
   };
 
   const handleDownload = () => {
-    message.info('Preparing your storybook for download...');
-    setTimeout(() => window.print(), 500);
+    window.print();
   };
 
-  const goToNextPage = () => {
+  // Auto-save story when component mounts
+  useEffect(() => {
+    const autoSaveStory = async () => {
+      if (!user?.id || isSaved) return;
+
+      try {
+        const storyService = new ApiStoryService();
+        const saveData = storybookToSaveData(storybook, originalText, characterImages);
+        
+        const savedStoryId = await storyService.saveStory(user.id, saveData);
+        
+        setStoryId(savedStoryId);
+        setIsSaved(true);
+        message.success('Story automatically saved to your library!');
+      } catch (error) {
+        console.error('Error auto-saving story:', error);
+        message.warning('Could not save story automatically. You can still download it.');
+      }
+    };
+
+    // Auto-save after a short delay to let the user see the story first
+    const timer = setTimeout(autoSaveStory, 2000);
+    return () => clearTimeout(timer);
+  }, [user?.id, storybook, originalText, characterImages, isSaved]);
+
+  const handleDeleteStory = async () => {
+    if (!storyId || !user?.id) return;
+
+    try {
+      const storyService = new ApiStoryService();
+      await storyService.deleteStory(storyId, user.id);
+      
+      setIsSaved(false);
+      setStoryId(null);
+      message.success('Story deleted from your library');
+    } catch (error) {
+      console.error('Error deleting story:', error);
+      message.error('Failed to delete story');
+    }
+  };
+
+  const goToNextPage = useCallback(() => {
     if (currentPage < storybook.pages.length - 1) {
       setCurrentPage(currentPage + 1);
       cancelSpeech();
     }
-  };
+  }, [currentPage, storybook.pages.length, cancelSpeech]);
 
-  const goToPrevPage = () => {
+  const goToPrevPage = useCallback(() => {
     if (currentPage > 0) {
       setCurrentPage(currentPage - 1);
       cancelSpeech();
     }
-  };
+  }, [currentPage, cancelSpeech]);
+
+  // Keyboard navigation
+  useEffect(() => {
+    const handleKeyPress = (e: KeyboardEvent) => {
+      switch (e.key) {
+        case 'ArrowLeft':
+        case 'ArrowUp':
+          e.preventDefault();
+          goToPrevPage();
+          break;
+        case 'ArrowRight':
+        case 'ArrowDown':
+        case ' ':
+          e.preventDefault();
+          goToNextPage();
+          break;
+        case 'Escape':
+          if (document.fullscreenElement) {
+            document.exitFullscreen();
+          }
+          break;
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyPress);
+    return () => window.removeEventListener('keydown', handleKeyPress);
+  }, [goToNextPage, goToPrevPage]);
 
   if (!page) {
     return (
-      <div style={{ textAlign: 'center', padding: '3rem' }}>
-        <Text type="danger" style={{ fontSize: '1.2rem' }}>
+      <div style={{ 
+        height: '100vh', 
+        display: 'flex', 
+        alignItems: 'center', 
+        justifyContent: 'center',
+        backgroundColor: '#1a1a1a',
+        color: 'white'
+      }}>
+        <Text style={{ fontSize: '1.5rem', color: 'white' }}>
           Story page not found!
         </Text>
       </div>
     );
   }
 
-  const progressPercent = ((currentPage + 1) / storybook.pages.length) * 100;
-
   return (
     <>
       {/* Print Styles */}
-      <div style={{ display: 'none' }} className="print-only">
-        <div style={{ textAlign: 'center', padding: '3rem' }}>
-          <Title level={1} style={{ fontSize: '3rem', marginBottom: '1rem' }}>
-            {storybook.title}
-          </Title>
-          <Paragraph style={{ fontSize: '1.2rem' }}>
-            A story brought to life by you and AI.
-          </Paragraph>
-        </div>
+      <div style={{ display: 'none' }}>
         {storybook.pages.map((p) => (
           <div 
-            key={`print-${p.pageNumber}`} 
+            key={`print-${p.pageNumber}`}
             style={{ 
               width: '100%', 
               minHeight: '100vh', 
@@ -193,230 +291,344 @@ const StorybookReader: React.FC<StorybookReaderProps> = ({ storybook, onRestart 
             {p.imageUrl && (
               <img 
                 src={p.imageUrl} 
-                alt={`Illustration for page ${p.pageNumber}`} 
+                alt={`Page ${p.pageNumber}`} 
                 style={{ 
-                  maxWidth: '65%', 
+                  maxWidth: '70%', 
                   maxHeight: '60%', 
-                  objectFit: 'contain',
-                  borderRadius: '8px',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.3)'
+                  objectFit: 'contain'
                 }} 
               />
             )}
-            <Paragraph style={{ 
+            <div style={{ 
               textAlign: 'center', 
-              fontSize: '1.5rem', 
+              fontSize: '1.4rem', 
               lineHeight: '1.8',
-              maxWidth: '600px'
+              maxWidth: '600px',
+              fontFamily: 'Georgia, serif'
             }}>
               {p.text}
-            </Paragraph>
-            <div style={{ 
-              position: 'absolute', 
-              bottom: '2rem', 
-              fontSize: '1.2rem', 
-              fontWeight: 'bold' 
-            }}>
-              {p.pageNumber}
             </div>
           </div>
         ))}
       </div>
 
-      {/* Main Reader Interface */}
+      {/* Full Screen Reader */}
       <div 
-        ref={storybookContainerRef} 
+        ref={storybookContainerRef}
+        onMouseMove={handleMouseMove}
+        onClick={resetHideTimer}
         style={{ 
-          minHeight: '100vh',
-          backgroundColor: '#f0f2f5',
-          padding: isFullScreen ? '2rem' : '1rem'
+          height: '100vh',
+          width: '100vw',
+          backgroundColor: '#f8f6f0',
+          display: 'flex',
+          position: 'relative',
+          overflow: 'hidden',
+          fontFamily: 'Georgia, "Times New Roman", serif'
         }}
-        className="print-hidden"
       >
-        <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
-          {/* Header */}
-          <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-            <Title level={2} style={{ color: '#1890ff', marginBottom: '0.5rem' }}>
-              📚 {storybook.title}
-            </Title>
-            <Text type="secondary" style={{ fontSize: '1.1rem' }}>
-              A story brought to life by you and AI
-            </Text>
+        {/* Main Content Area */}
+        <div style={{ 
+          flex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '2rem'
+        }}>
+          {/* Left Page (Image) */}
+          <div style={{ 
+            flex: 1,
+            height: '90vh',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '2rem'
+          }}>
+            {page.imageUrl ? (
+              <img 
+                src={page.imageUrl} 
+                alt={`Page ${page.pageNumber}`}
+                style={{ 
+                  maxWidth: '100%',
+                  maxHeight: '100%',
+                  objectFit: 'contain',
+                  borderRadius: '8px',
+                  boxShadow: '0 8px 32px rgba(0,0,0,0.1)'
+                }}
+              />
+            ) : (
+              <div style={{ 
+                width: '80%',
+                height: '60%',
+                backgroundColor: '#e8e8e8',
+                borderRadius: '8px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#666',
+                fontSize: '1.2rem'
+              }}>
+                Loading illustration...
+              </div>
+            )}
           </div>
 
-          {/* Progress Bar */}
-          <div style={{ marginBottom: '2rem' }}>
-            <Progress 
-              percent={progressPercent} 
-              showInfo={false}
-              strokeColor={{
-                '0%': '#108ee9',
-                '100%': '#87d068',
-              }}
-            />
-            <Text style={{ display: 'block', textAlign: 'center', marginTop: '0.5rem', color: '#666' }}>
-              Page {currentPage + 1} of {storybook.pages.length}
-            </Text>
-          </div>
+          {/* Book Spine */}
+          <div style={{ 
+            width: '4px',
+            height: '70vh',
+            backgroundColor: '#d4c4a0',
+            margin: '0 2rem',
+            borderRadius: '2px'
+          }} />
 
-          {/* Main Storybook Card */}
-          <Card 
-            style={{ 
-              borderRadius: '16px',
-              boxShadow: '0 8px 24px rgba(0,0,0,0.1)',
-              marginBottom: '2rem'
-            }}
-            styles={{ body: { padding: '2rem' } }}
-            extra={
-              <Space>
-                <Tooltip title="Toggle Fullscreen">
-                  <Button 
-                    type="text" 
-                    icon={isFullScreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
-                    onClick={toggleFullScreen}
-                  />
-                </Tooltip>
-                <Tooltip title="Download/Print">
-                  <Button 
-                    type="text" 
-                    icon={<DownloadOutlined />}
-                    onClick={handleDownload}
-                  />
-                </Tooltip>
-              </Space>
-            }
-          >
-            <Row gutter={[32, 32]} align="middle">
-              {/* Image Section */}
-              <Col xs={24} lg={12}>
-                <div style={{ 
-                  width: '100%',
-                  aspectRatio: '4/3',
-                  borderRadius: '12px',
-                  overflow: 'hidden',
-                  backgroundColor: '#f5f5f5',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}>
-                  {page.imageUrl ? (
-                    <img 
-                      src={page.imageUrl} 
-                      alt={`Illustration for page ${page.pageNumber}`} 
-                      style={{ 
-                        width: '100%',
-                        height: '100%',
-                        objectFit: 'cover'
-                      }}
-                    />
-                  ) : (
-                    <div style={{ textAlign: 'center', color: '#999' }}>
-                      <BookOutlined style={{ fontSize: '3rem', marginBottom: '1rem' }} />
-                      <div>Image loading...</div>
-                    </div>
-                  )}
-                </div>
-              </Col>
+          {/* Right Page (Text) */}
+          <div style={{ 
+            flex: 1,
+            height: '90vh',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+            padding: '4rem 3rem',
+            backgroundColor: 'white',
+            borderRadius: '0 8px 8px 0',
+            boxShadow: '-2px 0 20px rgba(0,0,0,0.05)',
+            position: 'relative'
+          }}>
+            {/* Story Title (only on first page) */}
+            {currentPage === 0 && (
+              <Title 
+                level={2} 
+                style={{ 
+                  textAlign: 'center',
+                  marginBottom: '3rem',
+                  fontSize: '2rem',
+                  color: '#2c1810',
+                  fontFamily: 'Georgia, serif',
+                  fontWeight: 'normal'
+                }}
+              >
+                {storybook.title}
+              </Title>
+            )}
 
-              {/* Text Section */}
-              <Col xs={24} lg={12}>
-                <div style={{ 
-                  display: 'flex', 
-                  flexDirection: 'column', 
-                  height: '100%',
-                  minHeight: '300px'
-                }}>
-                  {/* Story Text */}
-                  <div style={{ 
-                    flex: 1,
-                    marginBottom: '2rem',
-                    fontSize: '1.1rem',
-                    lineHeight: '1.8',
-                    color: '#333'
-                  }}>
-                    {words.map((word, index) => (
-                      <span 
-                        key={index} 
-                        style={{
-                          backgroundColor: index === highlightedWordIndex ? '#fff2b8' : 'transparent',
-                          padding: '2px 1px',
-                          borderRadius: '2px',
-                          transition: 'background-color 0.2s'
-                        }}
-                      >
-                        {word}{' '}
-                      </span>
-                    ))}
-                  </div>
+            {/* Story Text */}
+            <div style={{ 
+              fontSize: '1.3rem',
+              lineHeight: '2.2',
+              color: '#2c1810',
+              textAlign: 'justify',
+              flex: 1,
+              display: 'flex',
+              alignItems: 'center'
+            }}>
+              <div>
+                {words.map((word, index) => (
+                  <span 
+                    key={index} 
+                    style={{
+                      backgroundColor: index === highlightedWordIndex ? '#fff3cd' : 'transparent',
+                      padding: '2px 1px',
+                      borderRadius: '3px',
+                      transition: 'background-color 0.3s ease'
+                    }}
+                  >
+                    {word}{' '}
+                  </span>
+                ))}
+              </div>
+            </div>
 
-                  {/* Controls */}
-                  <div style={{ 
-                    display: 'flex', 
-                    justifyContent: 'space-between', 
-                    alignItems: 'center',
-                    borderTop: '1px solid #f0f0f0',
-                    paddingTop: '1rem'
-                  }}>
-                    <Button 
-                      type="default"
-                      icon={<LeftOutlined />}
-                      onClick={goToPrevPage}
-                      disabled={currentPage === 0}
-                      size="large"
-                    >
-                      Previous
-                    </Button>
-
-                    <Space>
-                      <Tooltip title={isReading ? "Stop reading" : "Read aloud"}>
-                        <Button 
-                          type={isReading ? "primary" : "default"}
-                          icon={<SoundOutlined />}
-                          onClick={() => speak(page.text)}
-                          size="large"
-                          loading={isReading}
-                          style={{ 
-                            backgroundColor: isReading ? '#ff7a45' : undefined,
-                            borderColor: isReading ? '#ff7a45' : undefined
-                          }}
-                        />
-                      </Tooltip>
-                    </Space>
-
-                    <Button 
-                      type="default"
-                      icon={<RightOutlined />}
-                      onClick={goToNextPage}
-                      disabled={currentPage === storybook.pages.length - 1}
-                      size="large"
-                    >
-                      Next
-                    </Button>
-                  </div>
-                </div>
-              </Col>
-            </Row>
-          </Card>
-
-          {/* Footer Actions */}
-          <div style={{ textAlign: 'center' }}>
-            <Button 
-              type="primary" 
-              size="large"
-              onClick={onRestart}
-              style={{ 
-                minWidth: '200px',
-                height: '50px',
-                fontSize: '1.1rem'
-              }}
-            >
-              Create Another Story ✨
-            </Button>
+            {/* Page Number */}
+            <div style={{ 
+              position: 'absolute',
+              bottom: '2rem',
+              right: '3rem',
+              fontSize: '1rem',
+              color: '#666',
+              fontStyle: 'italic'
+            }}>
+              {currentPage + 1}
+            </div>
           </div>
         </div>
+
+        {/* Navigation Areas (Invisible Click Zones) */}
+        <div 
+          onClick={goToPrevPage}
+          style={{ 
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            width: '20%',
+            height: '100%',
+            cursor: currentPage > 0 ? 'pointer' : 'not-allowed',
+            zIndex: 10
+          }}
+          title="Previous page (← or ↑)"
+        />
+        
+        <div 
+          onClick={goToNextPage}
+          style={{ 
+            position: 'absolute',
+            right: 0,
+            top: 0,
+            width: '20%',
+            height: '100%',
+            cursor: currentPage < storybook.pages.length - 1 ? 'pointer' : 'not-allowed',
+            zIndex: 10
+          }}
+          title="Next page (→ or ↓ or Space)"
+        />
+
+        {/* Floating Controls */}
+        <div 
+          style={{ 
+            position: 'absolute',
+            top: '2rem',
+            right: '2rem',
+            display: 'flex',
+            gap: '0.5rem',
+            opacity: showControls ? 1 : 0,
+            transition: 'opacity 0.3s ease',
+            zIndex: 100
+          }}
+        >
+          <Button
+            type="text"
+            icon={<HomeOutlined />}
+            onClick={onRestart}
+            style={{ 
+              backgroundColor: 'rgba(0,0,0,0.7)',
+              color: 'white',
+              border: 'none',
+              borderRadius: '50%',
+              width: '44px',
+              height: '44px'
+            }}
+            title="Back to Dashboard"
+          />
+
+          {isSaved && (
+            <Button
+              type="text"
+              icon={<DeleteOutlined />}
+              onClick={handleDeleteStory}
+              style={{ 
+                backgroundColor: 'rgba(255, 77, 79, 0.9)',
+                color: 'white',
+                border: 'none',
+                borderRadius: '50%',
+                width: '44px',
+                height: '44px'
+              }}
+              title="Delete from library"
+            />
+          )}
+          
+          <Button
+            type="text"
+            icon={isReading ? <PauseCircleOutlined /> : <SoundOutlined />}
+            onClick={() => speak(page.text)}
+            style={{ 
+              backgroundColor: isReading ? 'rgba(255, 107, 107, 0.9)' : 'rgba(0,0,0,0.7)',
+              color: 'white',
+              border: 'none',
+              borderRadius: '50%',
+              width: '44px',
+              height: '44px'
+            }}
+            title={isReading ? "Stop reading" : "Read aloud"}
+          />
+
+          <Button
+            type="text"
+            icon={<DownloadOutlined />}
+            onClick={handleDownload}
+            style={{ 
+              backgroundColor: 'rgba(0,0,0,0.7)',
+              color: 'white',
+              border: 'none',
+              borderRadius: '50%',
+              width: '44px',
+              height: '44px'
+            }}
+            title="Print/Download"
+          />
+
+          <Button
+            type="text"
+            icon={isFullScreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
+            onClick={toggleFullScreen}
+            style={{ 
+              backgroundColor: 'rgba(0,0,0,0.7)',
+              color: 'white',
+              border: 'none',
+              borderRadius: '50%',
+              width: '44px',
+              height: '44px'
+            }}
+            title="Toggle Fullscreen (Press Esc to exit)"
+          />
+        </div>
+
+        {/* Page Progress Indicator */}
+        <div 
+          style={{ 
+            position: 'absolute',
+            bottom: '2rem',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            opacity: showControls ? 1 : 0,
+            transition: 'opacity 0.3s ease',
+            zIndex: 100
+          }}
+        >
+          <div style={{ 
+            backgroundColor: 'rgba(0,0,0,0.7)',
+            color: 'white',
+            padding: '8px 16px',
+            borderRadius: '20px',
+            fontSize: '0.9rem'
+          }}>
+            {currentPage + 1} of {storybook.pages.length}
+          </div>
+        </div>
+
+        {/* Navigation Hints */}
+        {showControls && (
+          <>
+            {currentPage > 0 && (
+              <div style={{ 
+                position: 'absolute',
+                left: '2rem',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                opacity: 0.3,
+                transition: 'opacity 0.3s ease'
+              }}>
+                <LeftOutlined style={{ fontSize: '2rem', color: '#666' }} />
+              </div>
+            )}
+            
+            {currentPage < storybook.pages.length - 1 && (
+              <div style={{ 
+                position: 'absolute',
+                right: '2rem',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                opacity: 0.3,
+                transition: 'opacity 0.3s ease'
+              }}>
+                <RightOutlined style={{ fontSize: '2rem', color: '#666' }} />
+              </div>
+            )}
+          </>
+        )}
       </div>
 
-      <style jsx>{`
+      <style>{`
         @media print {
           .print-hidden { display: none !important; }
           .print-only { display: block !important; }

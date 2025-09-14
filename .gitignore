@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Generated story images
+public/story-images/*
+!public/story-images/.gitkeep
+
+# Database
+dev.db
+*.db

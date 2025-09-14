@@ -8,6 +8,8 @@ import LandingPage from './components/LandingPage';
 import Dashboard from './components/Dashboard';
 import StoryCreator from './components/StoryCreator';
 import AuthPages from './components/AuthPages';
+import StoryViewer from './components/StoryViewer';
+import StoryEditor from './components/StoryEditor';
 
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
@@ -62,6 +64,18 @@ function AppRoutes() {
       <Route path="/create" element={
         <SignedIn>
           <StoryCreator />
+        </SignedIn>
+      } />
+      
+      <Route path="/story/:id" element={
+        <SignedIn>
+          <StoryViewer />
+        </SignedIn>
+      } />
+      
+      <Route path="/edit/:id" element={
+        <SignedIn>
+          <StoryEditor />
         </SignedIn>
       } />
       
