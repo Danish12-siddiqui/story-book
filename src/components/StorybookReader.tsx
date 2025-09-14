@@ -333,16 +333,18 @@ const StorybookReader: React.FC<StorybookReaderProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '2rem'
+          padding: '2rem',
+          flexDirection: window.innerWidth < 768 ? 'column' : 'row'
         }}>
           {/* Left Page (Image) */}
           <div style={{ 
             flex: 1,
-            height: '90vh',
+            height: window.innerWidth < 768 ? '45vh' : '90vh',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '2rem'
+            padding: '2rem',
+            maxWidth: window.innerWidth < 768 ? '100%' : '50vw'
           }}>
             {page.imageUrl ? (
               <img 
@@ -374,26 +376,30 @@ const StorybookReader: React.FC<StorybookReaderProps> = ({
           </div>
 
           {/* Book Spine */}
-          <div style={{ 
-            width: '4px',
-            height: '70vh',
-            backgroundColor: '#d4c4a0',
-            margin: '0 2rem',
-            borderRadius: '2px'
-          }} />
+          {window.innerWidth >= 768 && (
+            <div style={{ 
+              width: '4px',
+              height: '70vh',
+              backgroundColor: '#d4c4a0',
+              margin: '0 2rem',
+              borderRadius: '2px'
+            }} />
+          )}
 
           {/* Right Page (Text) */}
           <div style={{ 
             flex: 1,
-            height: '90vh',
+            height: window.innerWidth < 768 ? '45vh' : '90vh',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'center',
-            padding: '4rem 3rem',
+            padding: window.innerWidth < 768 ? '2rem 1.5rem' : '4rem 3rem',
             backgroundColor: 'white',
-            borderRadius: '0 8px 8px 0',
+            borderRadius: window.innerWidth < 768 ? '8px' : '0 8px 8px 0',
             boxShadow: '-2px 0 20px rgba(0,0,0,0.05)',
-            position: 'relative'
+            position: 'relative',
+            maxWidth: window.innerWidth < 768 ? '100%' : '50vw',
+            overflow: 'hidden'
           }}>
             {/* Story Title (only on first page) */}
             {currentPage === 0 && (
@@ -420,9 +426,15 @@ const StorybookReader: React.FC<StorybookReaderProps> = ({
               textAlign: 'justify',
               flex: 1,
               display: 'flex',
-              alignItems: 'center'
+              alignItems: 'center',
+              overflow: 'auto'
             }}>
-              <div>
+              <div style={{ 
+                width: '100%',
+                wordWrap: 'break-word',
+                overflowWrap: 'break-word',
+                hyphens: 'auto'
+              }}>
                 {words.map((word, index) => (
                   <span 
                     key={index} 
