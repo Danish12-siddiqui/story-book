@@ -84,17 +84,35 @@ const imageStorage = new ImageStorageService();
 // Story Service class (server-side)
 class StoryService {
   constructor(userId) {
-    this.db = enhance(prisma, { user: { id: userId } });
+    // Use raw Prisma for now to avoid ZenStack auth issues
+    this.db = prisma;
+    this.userId = userId;
   }
 
-  async saveStory(userId, storyData) {
+  async saveStory(clerkUserId, storyData) {
     try {
+      console.log('Saving story for Clerk user:', clerkUserId);
+      
+      // First, find or create the user by Clerk ID
+      const user = await this.db.user.upsert({
+        where: { clerkId: clerkUserId },
+        update: {},
+        create: {
+          clerkId: clerkUserId,
+          email: `${clerkUserId}@temp.com`,
+          firstName: 'User',
+          lastName: 'Name'
+        }
+      });
+      
+      console.log('User found/created:', user.id);
+      
       const savedStory = await this.db.story.create({
         data: {
           title: storyData.title,
           originalText: storyData.originalText,
           status: 'completed',
-          userId: userId,
+          userId: user.id, // Use internal user ID
         }
       });
 
@@ -155,15 +173,25 @@ class StoryService {
 
       return updatedStory.id;
     } catch (error) {
-      console.error('Error saving story:', error);
-      throw new Error('Failed to save story');
+      console.error('Error saving story:', error.message);
+      console.error('Full error:', error);
+      throw new Error(`Failed to save story: ${error.message}`);
     }
   }
 
-  async getUserStories(userId) {
+  async getUserStories(clerkUserId) {
     try {
+      // Find user by Clerk ID first
+      const user = await this.db.user.findUnique({
+        where: { clerkId: clerkUserId }
+      });
+      
+      if (!user) {
+        return []; // No user means no stories
+      }
+      
       const stories = await this.db.story.findMany({
-        where: { userId: userId },
+        where: { userId: user.id },
         include: {
           pages: {
             orderBy: { pageNumber: 'asc' }

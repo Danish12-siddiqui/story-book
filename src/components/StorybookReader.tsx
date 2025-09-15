@@ -173,14 +173,23 @@ const StorybookReader: React.FC<StorybookReaderProps> = ({
   // Auto-save story when component mounts
   useEffect(() => {
     const autoSaveStory = async () => {
-      if (!user?.id || isSaved) return;
+      console.log('Auto-save check - User ID:', user?.id, 'Is already saved:', isSaved);
+      
+      if (!user?.id || isSaved) {
+        console.log('Skipping auto-save - missing user or already saved');
+        return;
+      }
 
+      console.log('Starting auto-save process...');
       try {
         const storyService = new ApiStoryService();
         const saveData = storybookToSaveData(storybook, originalText, characterImages);
         
+        console.log('Save data prepared:', saveData);
+        
         const savedStoryId = await storyService.saveStory(user.id, saveData);
         
+        console.log('Story saved with ID:', savedStoryId);
         setStoryId(savedStoryId);
         setIsSaved(true);
         message.success('Story automatically saved to your library!');

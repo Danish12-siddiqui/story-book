@@ -45,22 +45,27 @@ const AuthPages: React.FC = () => {
         path="/sign-in/*" 
         element={
           <AuthLayout title="Welcome Back">
-            <SignIn 
-              routing="path"
-              path="/auth/sign-in"
-              signUpUrl="/auth/sign-up"
-              afterSignInUrl="/dashboard"
-              appearance={{
-                elements: {
-                  formButtonPrimary: {
-                    backgroundColor: '#1890ff',
-                    '&:hover': {
-                      backgroundColor: '#40a9ff'
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <SignIn 
+                routing="path"
+                path="/auth/sign-in"
+                signUpUrl="/auth/sign-up"
+                afterSignInUrl="/dashboard"
+                appearance={{
+                  elements: {
+                    formButtonPrimary: {
+                      backgroundColor: '#1890ff',
+                      '&:hover': {
+                        backgroundColor: '#40a9ff'
+                      }
+                    },
+                    rootBox: {
+                      margin: '0 auto'
                     }
                   }
-                }
-              }}
-            />
+                }}
+              />
+            </div>
           </AuthLayout>
         } 
       />
@@ -68,22 +73,27 @@ const AuthPages: React.FC = () => {
         path="/sign-up/*" 
         element={
           <AuthLayout title="Create Your Account">
-            <SignUp 
-              routing="path"
-              path="/auth/sign-up"
-              signInUrl="/auth/sign-in"
-              afterSignUpUrl="/dashboard"
-              appearance={{
-                elements: {
-                  formButtonPrimary: {
-                    backgroundColor: '#1890ff',
-                    '&:hover': {
-                      backgroundColor: '#40a9ff'
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <SignUp 
+                routing="path"
+                path="/auth/sign-up"
+                signInUrl="/auth/sign-in"
+                afterSignUpUrl="/dashboard"
+                appearance={{
+                  elements: {
+                    formButtonPrimary: {
+                      backgroundColor: '#1890ff',
+                      '&:hover': {
+                        backgroundColor: '#40a9ff'
+                      }
+                    },
+                    rootBox: {
+                      margin: '0 auto'
                     }
                   }
-                }
-              }}
-            />
+                }}
+              />
+            </div>
           </AuthLayout>
         } 
       />
