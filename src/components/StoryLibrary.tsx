@@ -1,11 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { apiClient, Story } from '../services/apiClient';
 
-interface Story {
-  id: string;
-  title: string;
-  description: string;
-  coverImage: string;
+interface StoryWithStatus extends Story {
+  coverImage?: string;
   downloadStatus: 'idle' | 'downloading' | 'completed';
 }
 
@@ -14,7 +12,12 @@ const StoryLibrary: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState('Date Created');
   const [filterBy, setFilterBy] = useState('All');
-  const [stories, setStories] = useState<Story[]>([
+  const [stories, setStories] = useState<StoryWithStatus[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Mock stories for demo - remove when API is working
+  const mockStories: StoryWithStatus[] = [
     {
       id: '1',
       title: 'The Magical Treehouse Adventure',
@@ -57,7 +60,25 @@ const StoryLibrary: React.FC = () => {
       coverImage: 'https://lh3.googleusercontent.com/aida-public/AB6AXuC9fqmH35cwzTeBOHdFZH_cVhmTfe-V4nP-AqhHdOh5bWMDlz3tK7mxgHJxLsKNyAwL00zLCfULt10Ywty8GR_YYJIWYMH53qTzLqztsxnNzkK9_i_YdwajBxKW_FgTkPV49C8Xh0Eu2KXkgfiBio0uRN2X7Mgnc5HOojNn2l6bKCKQi5g536EH8fBBPvZyVzdsv2hXgnz08HSGSM00WpGi6jptHnH_uFpju8bT4tKT9K_KTDJVuHgsdRG7eyAUo33DIcT7lNfiXS4',
       downloadStatus: 'idle'
     }
-  ]);
+  ];
+
+  // Load stories from API (currently using mock data)
+  useEffect(() => {
+    const loadStories = async () => {
+      try {
+        setLoading(true);
+        // For now, use mock stories
+        setStories(mockStories);
+      } catch (err) {
+        setError('Failed to load stories');
+        console.error('Error loading stories:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadStories();
+  }, []);
 
   const handleDownload = (storyId: string) => {
     setStories(stories.map(story => {
