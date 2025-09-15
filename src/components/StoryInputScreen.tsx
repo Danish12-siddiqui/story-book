@@ -13,7 +13,11 @@ interface AudioUpload {
   file: File | null;
 }
 
-const StoryInputScreen: React.FC = () => {
+interface StoryInputScreenProps {
+  onSubmit?: (data: any) => void;
+}
+
+const StoryInputScreen: React.FC<StoryInputScreenProps> = ({ onSubmit }) => {
   const [storyPlot, setStoryPlot] = useState('');
   const [photoUploads, setPhotoUploads] = useState<PhotoUpload[]>([]);
   const [audioUploads, setAudioUploads] = useState<AudioUpload[]>([]);
@@ -68,11 +72,17 @@ const StoryInputScreen: React.FC = () => {
   };
 
   const handleSubmit = () => {
-    console.log('Generating storybook...', {
+    const formData = {
       storyPlot,
       photoUploads,
       audioUploads,
-    });
+    };
+    
+    if (onSubmit) {
+      onSubmit(formData);
+    } else {
+      console.log('Generating storybook...', formData);
+    }
   };
 
   return (

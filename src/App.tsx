@@ -2,7 +2,9 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { ClerkProvider, SignedIn, SignedOut, useAuth } from '@clerk/clerk-react';
 
 // Import components
-import StoryInputScreen from './components/StoryInputScreen';
+import StoryCreator from './components/StoryCreator';
+import StoryLibrary from './components/StoryLibrary';
+import StoryReader from './components/StoryReader';
 
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
@@ -25,7 +27,7 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={
-        <StoryInputScreen />
+        <StoryCreator />
       } />
       
       <Route path="/auth/*" element={
@@ -41,13 +43,25 @@ function AppRoutes() {
       
       <Route path="/dashboard" element={
         <SignedIn>
-          <StoryInputScreen />
+          <StoryLibrary />
+        </SignedIn>
+      } />
+      
+      <Route path="/library" element={
+        <SignedIn>
+          <StoryLibrary />
         </SignedIn>
       } />
       
       <Route path="/create" element={
         <SignedIn>
-          <StoryInputScreen />
+          <StoryCreator />
+        </SignedIn>
+      } />
+      
+      <Route path="/story/:storyId" element={
+        <SignedIn>
+          <StoryReader />
         </SignedIn>
       } />
       
