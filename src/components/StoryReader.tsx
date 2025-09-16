@@ -17,10 +17,12 @@ const StoryReader: React.FC = () => {
   // Audio controls state
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(85); // Mock duration for demo
+  const [duration, setDuration] = useState(0);
   const [progress, setProgress] = useState(0);
+  const [currentWordIndex, setCurrentWordIndex] = useState(-1);
   
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const speechRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const wordsRef = useRef<string[]>([]);
 
   // Load story data
   useEffect(() => {
@@ -53,34 +55,97 @@ const StoryReader: React.FC = () => {
     loadStory();
   }, [storyId, user?.id]);
 
-  // Audio management (mock for now)
+  // Text-to-speech setup
   useEffect(() => {
-    // Mock audio progress for demonstration
+    if (story && story.pages && story.pages[currentPageIndex]) {
+      const currentPage = story.pages[currentPageIndex];
+      // Stop any existing speech
+      window.speechSynthesis.cancel();
+      
+      // Prepare words for highlighting
+      const words = currentPage.text.split(/\s+/).filter(word => word.length > 0);
+      wordsRef.current = words;
+      
+      // Estimate duration based on text length (roughly 150 words per minute)
+      const estimatedDuration = Math.max(10, (words.length / 150) * 60);
+      setDuration(estimatedDuration);
+      
+      setCurrentTime(0);
+      setProgress(0);
+      setCurrentWordIndex(-1);
+    }
+  }, [story, currentPageIndex]);
+  
+  // Speech progress tracking
+  useEffect(() => {
     let interval: NodeJS.Timeout;
     
-    if (isPlaying) {
+    if (isPlaying && duration > 0) {
       interval = setInterval(() => {
         setCurrentTime(prev => {
-          const newTime = prev + 1;
-          setProgress((newTime / duration) * 100);
+          const newTime = prev + 0.5;
+          const newProgress = (newTime / duration) * 100;
+          setProgress(newProgress);
+          
+          // Calculate which word should be highlighted based on progress
+          const wordIndex = Math.floor((newProgress / 100) * wordsRef.current.length);
+          if (wordIndex !== currentWordIndex && wordIndex < wordsRef.current.length) {
+            setCurrentWordIndex(wordIndex);
+          }
           
           if (newTime >= duration) {
             setIsPlaying(false);
+            setCurrentWordIndex(-1);
             return 0;
           }
           
           return newTime;
         });
-      }, 1000);
+      }, 500);
     }
     
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [isPlaying, duration]);
+  }, [isPlaying, duration, currentWordIndex]);
 
   const togglePlayPause = () => {
-    setIsPlaying(!isPlaying);
+    if (!currentPage) return;
+    
+    if (isPlaying) {
+      // Stop speech
+      window.speechSynthesis.cancel();
+      setIsPlaying(false);
+    } else {
+      // Start speech
+      const utterance = new SpeechSynthesisUtterance(currentPage.text);
+      speechRef.current = utterance;
+      
+      // Configure speech settings
+      utterance.rate = 0.8; // Slightly slower for children
+      utterance.pitch = 1.1; // Slightly higher pitch
+      utterance.volume = 1;
+      
+      // Handle speech events
+      utterance.onstart = () => {
+        setIsPlaying(true);
+      };
+      
+      utterance.onend = () => {
+        setIsPlaying(false);
+        setCurrentWordIndex(-1);
+        setCurrentTime(0);
+        setProgress(0);
+      };
+      
+      utterance.onerror = (event) => {
+        console.error('Speech synthesis error:', event);
+        setIsPlaying(false);
+      };
+      
+      // Start speech
+      window.speechSynthesis.speak(utterance);
+    }
   };
 
   const handleProgressChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -88,15 +153,30 @@ const StoryReader: React.FC = () => {
     const time = (value / 100) * duration;
     setCurrentTime(time);
     setProgress(value);
+    
+    // Update word highlighting based on manual progress change
+    const wordIndex = Math.floor((value / 100) * wordsRef.current.length);
+    setCurrentWordIndex(wordIndex);
+    
+    // If speech is playing, we'd need to restart it from the new position
+    // For now, we'll just update the visual progress
   };
 
   const goToNextPage = () => {
+    // Stop any playing audio first
+    window.speechSynthesis.cancel();
+    setIsPlaying(false);
+    
     if (story && currentPageIndex < story.pages.length - 1) {
       setCurrentPageIndex(currentPageIndex + 1);
     }
   };
 
   const goToPreviousPage = () => {
+    // Stop any playing audio first
+    window.speechSynthesis.cancel();
+    setIsPlaying(false);
+    
     if (currentPageIndex > 0) {
       setCurrentPageIndex(currentPageIndex - 1);
     }
@@ -128,21 +208,31 @@ const StoryReader: React.FC = () => {
     return names.slice(0, 3); // Return up to 3 character names
   };
 
-  const highlightCharacters = (text: string) => {
-    if (!story) return text;
+  const highlightTextWithSpeech = (text: string) => {
+    if (!story) return <span>{text}</span>;
     
+    const words = text.split(/\s+/);
     const characterNames = extractCharacterNames(text);
-    let highlightedText = text;
     
-    characterNames.forEach(name => {
-      const regex = new RegExp(`\\b${name}\\b`, 'g');
-      highlightedText = highlightedText.replace(
-        regex, 
-        `<span class="font-semibold bg-orange-100 rounded-md px-2 py-1">${name}</span>`
+    return words.map((word, index) => {
+      const cleanWord = word.replace(/[^\w]/g, '');
+      const isCharacter = characterNames.includes(cleanWord);
+      const isCurrentWord = index === currentWordIndex;
+      
+      let className = '';
+      if (isCurrentWord && isPlaying) {
+        className = 'bg-yellow-200 font-bold rounded px-1 animate-pulse';
+      } else if (isCharacter) {
+        className = 'font-semibold bg-orange-100 rounded-md px-2 py-1';
+      }
+      
+      return (
+        <span key={index} className={className}>
+          {word}
+          {index < words.length - 1 ? ' ' : ''}
+        </span>
       );
     });
-    
-    return highlightedText;
   };
 
   if (loading) {
@@ -203,12 +293,30 @@ const StoryReader: React.FC = () => {
           
           {/* Image Panel */}
           <div className="relative flex items-center justify-center bg-gray-100 min-h-[50vh] lg:min-h-full">
-            <div 
-              className="w-full h-full bg-center bg-no-repeat bg-cover"
-              style={{
-                backgroundImage: `url("${currentPage.imageUrl || 'https://via.placeholder.com/800x600/e5e7eb/9ca3af?text=Story+Image'}")`
-              }}
-            />
+            {currentPage.imageUrl ? (
+              <img 
+                src={currentPage.imageUrl}
+                alt={`Story illustration for page ${currentPageIndex + 1}`}
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  console.error('Image failed to load:', currentPage.imageUrl);
+                  e.currentTarget.src = 'https://via.placeholder.com/800x600/e5e7eb/9ca3af?text=Story+Image';
+                }}
+                onLoad={() => {
+                  console.log('Image loaded successfully:', currentPage.imageUrl);
+                }}
+              />
+            ) : (
+              <div className="w-full h-full bg-gradient-to-br from-orange-100 to-orange-200 flex items-center justify-center">
+                <div className="text-center text-orange-600">
+                  <svg className="w-24 h-24 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  <p className="text-lg font-medium">Story Illustration</p>
+                  <p className="text-sm">Page {currentPageIndex + 1}</p>
+                </div>
+              </div>
+            )}
             
             {/* Audio Controls Overlay */}
             <div className="absolute bottom-6 left-1/2 -translate-x-1/2 w-[calc(100%-3rem)] max-w-lg">
@@ -273,12 +381,9 @@ const StoryReader: React.FC = () => {
             
             {/* Story Text */}
             <div>
-              <div 
-                className="text-2xl md:text-3xl font-normal leading-relaxed text-[#181411] mb-8"
-                dangerouslySetInnerHTML={{
-                  __html: highlightCharacters(currentPage.text)
-                }}
-              />
+              <div className="text-2xl md:text-3xl font-normal leading-relaxed text-[#181411] mb-8">
+                {highlightTextWithSpeech(currentPage.text)}
+              </div>
             </div>
             
             {/* Navigation */}
