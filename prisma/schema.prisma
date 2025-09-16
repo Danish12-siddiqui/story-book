@@ -13,16 +13,19 @@ generator client {
 }
 
 model User {
-  id               String   @id() @default(cuid())
-  clerkId          String   @unique()
-  email            String   @unique()
-  firstName        String?
-  lastName         String?
-  avatar           String?
-  subscriptionTier String   @default("free")
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt()
-  stories          Story[]
+  id                   String    @id() @default(cuid())
+  clerkId              String    @unique()
+  email                String    @unique()
+  firstName            String?
+  lastName             String?
+  avatar               String?
+  subscriptionTier     String    @default("free")
+  freeStoriesRemaining Int       @default(1)
+  paidStoriesRemaining Int       @default(0)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt()
+  stories              Story[]
+  payments             Payment[]
 }
 
 model Story {
@@ -64,4 +67,21 @@ model StoryPage {
   imageUrl    String?
   storyId     String
   story       Story   @relation(fields: [storyId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id                String   @id() @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dodoPaymentId     String?
+  checkoutSessionId String?
+  amount            Float
+  currency          String   @default("USD")
+  status            String   @default("pending")
+  creditsToAdd      Int      @default(1)
+  purpose           String   @default("story_credits")
+  description       String?
+  metadata          String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt()
 }

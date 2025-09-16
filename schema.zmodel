@@ -16,10 +16,16 @@ model User {
     lastName String?
     avatar String?
     subscriptionTier String @default("free") // free, pro, premium
+    
+    // Story credits system
+    freeStoriesRemaining Int @default(1) // Give 1 free story to new users
+    paidStoriesRemaining Int @default(0) // Purchased story credits
+    
     createdAt DateTime @default(now())
     updatedAt DateTime @updatedAt
 
     stories Story[]
+    payments Payment[]
 
     @@allow('create,read,update', true)
 }
@@ -81,4 +87,32 @@ model StoryPage {
     story Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
 
     @@allow('create,read,update,delete', auth() == story.user)
+}
+
+model Payment {
+    id String @id @default(cuid())
+    userId String
+    user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+    
+    // DodoPayments integration
+    dodoPaymentId String?
+    checkoutSessionId String?
+    
+    // Payment details
+    amount Float
+    currency String @default("USD")
+    status String @default("pending") // pending, completed, failed, refunded
+    
+    // Story credits
+    creditsToAdd Int @default(1) // How many story credits this payment gives
+    purpose String @default("story_credits") // story_credits, etc.
+    description String?
+    
+    // Metadata
+    metadata String? // JSON string for additional data
+    
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    @@allow('create,read,update', auth() == user)
 }
