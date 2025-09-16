@@ -5,6 +5,7 @@ import { ClerkProvider, SignedIn, SignedOut, useAuth } from '@clerk/clerk-react'
 import StoryCreator from './components/StoryCreator';
 import StoryLibrary from './components/StoryLibrary';
 import StoryReader from './components/StoryReader';
+import StoryReaderPDF from './components/StoryReaderPDF';
 import LandingPage from './components/LandingPage';
 import AuthPages from './components/AuthPages';
 
@@ -64,6 +65,13 @@ function AppRoutes() {
       <Route path="/story/:storyId" element={
         <SignedIn>
           <StoryReader />
+        </SignedIn>
+      } />
+      
+      {/* PDF-specific route for Puppeteer to capture */}
+      <Route path="/story/:storyId/pdf" element={
+        <SignedIn>
+          <StoryReaderPDF />
         </SignedIn>
       } />
       
