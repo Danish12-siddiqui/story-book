@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Header from './common/Header';
 import { apiClient, StoryInputData } from '../services/apiClient';
 
@@ -18,10 +18,20 @@ const StoryGenerationScreen: React.FC<StoryGenerationScreenProps> = ({
   const [progress, setProgress] = useState(0);
   const [currentStatus, setCurrentStatus] = useState('Starting story generation...');
   const [isGenerating, setIsGenerating] = useState(true);
+  const generationStartedRef = useRef(false);
 
   useEffect(() => {
+    // Prevent multiple simultaneous generations
+    if (generationStartedRef.current) {
+      console.log('Story generation already in progress, skipping...');
+      return;
+    }
+    
     const generateStory = async () => {
       try {
+        generationStartedRef.current = true;
+        console.log('Starting story generation for user:', userId);
+        
         setIsGenerating(true);
         setProgress(0);
         setCurrentStatus('Starting story generation...');
@@ -40,6 +50,8 @@ const StoryGenerationScreen: React.FC<StoryGenerationScreenProps> = ({
         setCurrentStatus('✨ Your magical story is ready! ✨');
         setIsGenerating(false);
         
+        console.log('Story generation completed successfully');
+        
         if (onComplete) {
           setTimeout(onComplete, 1500);
         }
@@ -47,6 +59,7 @@ const StoryGenerationScreen: React.FC<StoryGenerationScreenProps> = ({
       } catch (error) {
         console.error('Story generation failed:', error);
         setIsGenerating(false);
+        generationStartedRef.current = false; // Reset on error so user can retry
         
         if (onError) {
           onError(error instanceof Error ? error.message : 'Failed to generate story');
@@ -55,7 +68,7 @@ const StoryGenerationScreen: React.FC<StoryGenerationScreenProps> = ({
     };
     
     generateStory();
-  }, [storyData, userId, onComplete, onError]);
+  }, []); // Remove all dependencies to prevent multiple calls
 
   return (
     <div className="relative flex h-auto min-h-screen w-full flex-col group/design-root overflow-x-hidden">

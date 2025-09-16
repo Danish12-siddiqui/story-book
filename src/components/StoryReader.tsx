@@ -40,6 +40,15 @@ const StoryReader: React.FC = () => {
         
         // Sort pages by page number
         const sortedPages = storyData.pages.sort((a, b) => a.pageNumber - b.pageNumber);
+        
+        // Debug: Log story data to understand image URLs
+        console.log('Loaded story data:', {
+          title: storyData.title,
+          totalPages: sortedPages.length,
+          firstPageImage: sortedPages[0]?.imageUrl,
+          allImageUrls: sortedPages.map(p => p.imageUrl)
+        });
+        
         setStory({
           ...storyData,
           pages: sortedPages
@@ -281,6 +290,24 @@ const StoryReader: React.FC = () => {
 
   const totalPages = story.pages.length;
   const overallProgress = ((currentPageIndex + 1) / totalPages) * 100;
+  
+  // Helper function to get proper image URL
+  const getImageUrl = (imageUrl: string | undefined) => {
+    if (!imageUrl) return null;
+    
+    // If it's a data URL, return as is
+    if (imageUrl.startsWith('data:')) {
+      return imageUrl;
+    }
+    
+    // If it's a relative path, prepend the backend URL
+    if (imageUrl.startsWith('/')) {
+      return `http://localhost:3001${imageUrl}`;
+    }
+    
+    // If it's already a full URL, return as is
+    return imageUrl;
+  };
 
   return (
     <div className="relative flex h-auto min-h-screen w-full flex-col text-[#181411]">
@@ -293,19 +320,34 @@ const StoryReader: React.FC = () => {
           
           {/* Image Panel */}
           <div className="relative flex items-center justify-center bg-gray-100 min-h-[50vh] lg:min-h-full">
-            {currentPage.imageUrl ? (
-              <img 
-                src={currentPage.imageUrl}
-                alt={`Story illustration for page ${currentPageIndex + 1}`}
-                className="w-full h-full object-cover"
-                onError={(e) => {
-                  console.error('Image failed to load:', currentPage.imageUrl);
-                  e.currentTarget.src = 'https://via.placeholder.com/800x600/e5e7eb/9ca3af?text=Story+Image';
-                }}
-                onLoad={() => {
-                  console.log('Image loaded successfully:', currentPage.imageUrl);
-                }}
-              />
+            {getImageUrl(currentPage.imageUrl) ? (
+              <div className="w-full h-full relative">
+                {/* Debug info overlay */}
+                <div className="absolute top-2 left-2 bg-black/70 text-white text-xs p-2 rounded z-10 max-w-xs">
+                  <div>Original: {currentPage.imageUrl || 'null'}</div>
+                  <div>Processed: {getImageUrl(currentPage.imageUrl)}</div>
+                </div>
+                
+                <img 
+                  src={getImageUrl(currentPage.imageUrl)!}
+                  alt={`Story illustration for page ${currentPageIndex + 1}`}
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    console.error('Image failed to load:', {
+                      originalUrl: currentPage.imageUrl,
+                      processedUrl: getImageUrl(currentPage.imageUrl),
+                      error: e
+                    });
+                    e.currentTarget.src = 'https://via.placeholder.com/800x600/e5e7eb/9ca3af?text=Image+Load+Failed';
+                  }}
+                  onLoad={() => {
+                    console.log('Image loaded successfully:', {
+                      originalUrl: currentPage.imageUrl,
+                      processedUrl: getImageUrl(currentPage.imageUrl)
+                    });
+                  }}
+                />
+              </div>
             ) : (
               <div className="w-full h-full bg-gradient-to-br from-orange-100 to-orange-200 flex items-center justify-center">
                 <div className="text-center text-orange-600">

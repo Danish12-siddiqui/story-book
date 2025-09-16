@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
 import StoryInputScreen from './StoryInputScreen';
@@ -29,18 +29,18 @@ const StoryCreator: React.FC = () => {
     setCurrentStep(StoryCreationStep.GENERATING);
   };
 
-  const handleGenerationComplete = () => {
+  const handleGenerationComplete = useCallback(() => {
     setCurrentStep(StoryCreationStep.COMPLETE);
     // Redirect to library after a short delay so users can see they completed the story
     setTimeout(() => {
       navigate('/library?show=library');
     }, 2000);
-  };
+  }, [navigate]);
   
-  const handleGenerationError = (errorMessage: string) => {
+  const handleGenerationError = useCallback((errorMessage: string) => {
     setError(errorMessage);
     setCurrentStep(StoryCreationStep.INPUT);
-  };
+  }, []);
 
   switch (currentStep) {
     case StoryCreationStep.INPUT:
