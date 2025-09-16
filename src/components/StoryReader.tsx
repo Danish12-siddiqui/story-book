@@ -20,6 +20,7 @@ const StoryReader: React.FC = () => {
   const [duration, setDuration] = useState(0);
   const [progress, setProgress] = useState(0);
   const [currentWordIndex, setCurrentWordIndex] = useState(-1);
+  const [isDownloading, setIsDownloading] = useState(false);
   
   const speechRef = useRef<SpeechSynthesisUtterance | null>(null);
   const wordsRef = useRef<string[]>([]);
@@ -244,6 +245,47 @@ const StoryReader: React.FC = () => {
     });
   };
 
+  const handleDownloadPDF = async () => {
+    try {
+      setIsDownloading(true);
+      
+      // Extract cookies from the current session
+      const cookies = document.cookie.split(';').map(cookie => {
+        const [name, value] = cookie.trim().split('=');
+        return { name, value, domain: window.location.hostname };
+      }).filter(cookie => cookie.name && cookie.value);
+      
+      const response = await fetch(`http://localhost:3001/api/stories/${storyId}/generate-pdf`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          userId: user?.id,
+          cookies: cookies
+        })
+      });
+      
+      if (!response.ok) {
+        throw new Error(`PDF generation failed: ${response.statusText}`);
+      }
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${story?.title || 'story'}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+      
+    } catch (error) {
+      console.error('Download failed:', error);
+      alert('Failed to generate PDF. Please try again.');
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#FFF9F5] flex items-center justify-center">
@@ -312,7 +354,21 @@ const StoryReader: React.FC = () => {
   return (
     <div className="relative flex h-auto min-h-screen w-full flex-col text-[#181411]">
       {/* Header */}
-      <Header showUserButton={true} />
+      <Header 
+        showUserButton={true} 
+        additionalActions={
+          <button 
+            onClick={handleDownloadPDF}
+            disabled={isDownloading}
+            className="hidden md:flex items-center justify-center rounded-full bg-white p-2.5 text-text-muted transition-colors hover:bg-white/80 disabled:opacity-50"
+            title={isDownloading ? 'Generating PDF...' : 'Download PDF'}
+          >
+            <span className="material-symbols-outlined">
+              {isDownloading ? 'hourglass_empty' : 'download'}
+            </span>
+          </button>
+        }
+      />
       
       {/* Main Content */}
       <main className="flex-1 flex flex-col">

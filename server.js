@@ -504,6 +504,48 @@ app.post('/api/webhooks/dodopayments', express.raw({ type: 'application/json' })
   }
 });
 
+// PDF Generation API Route
+app.post('/api/stories/:storyId/generate-pdf', async (req, res) => {
+  try {
+    const { storyId } = req.params;
+    const { userId, cookies } = req.body;
+    
+    console.log(`PDF generation requested for story: ${storyId}, user: ${userId}`);
+    console.log('Received cookies:', cookies?.length || 0, 'cookies');
+    
+    // Validate story exists and user has access
+    const storyService = new StoryService();
+    const story = await storyService.getStoryById(storyId);
+    
+    if (!story) {
+      console.error('Story not found:', storyId);
+      return res.status(404).json({ error: 'Story not found' });
+    }
+    
+    // Import and use PDF generation service
+    const { PDFGenerationService } = await import('./pdfGenerationService.js');
+    const pdfService = new PDFGenerationService();
+    
+    console.log('Starting PDF generation...');
+    const pdfBuffer = await pdfService.generateStoryPDF(storyId, story, cookies);
+    
+    // Set headers for PDF download
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${story.title.replace(/[^a-z0-9]/gi, '_')}.pdf"`);
+    res.setHeader('Content-Length', pdfBuffer.length);
+    
+    console.log(`PDF generated successfully for story: ${story.title}`);
+    res.send(Buffer.from(pdfBuffer));
+    
+  } catch (error) {
+    console.error('PDF generation failed:', error);
+    res.status(500).json({ 
+      error: 'PDF generation failed', 
+      details: error.message 
+    });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
 });

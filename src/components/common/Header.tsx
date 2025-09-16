@@ -3,9 +3,10 @@ import { UserButton } from '@clerk/clerk-react';
 
 interface HeaderProps {
   showUserButton?: boolean;
+  additionalActions?: React.ReactNode;
 }
 
-const Header: React.FC<HeaderProps> = ({ showUserButton = true }) => {
+const Header: React.FC<HeaderProps> = ({ showUserButton = true, additionalActions }) => {
   return (
     <header className="sticky top-0 z-10 flex items-center justify-between whitespace-nowrap border-b border-b-[#EAE5E1] bg-[#f9f6f4]/80 px-10 py-4 backdrop-blur-sm">
       <a className="flex items-center gap-3 text-2xl font-bold" href="/">
@@ -27,6 +28,7 @@ const Header: React.FC<HeaderProps> = ({ showUserButton = true }) => {
             <button className="hidden md:flex items-center justify-center rounded-full bg-white p-2.5 text-text-muted transition-colors hover:bg-white/80">
               <span className="material-symbols-outlined">search</span>
             </button>
+            {additionalActions}
             <button className="hidden md:flex items-center justify-center rounded-full bg-white p-2.5 text-text-muted transition-colors hover:bg-white/80">
               <span className="material-symbols-outlined">settings</span>
             </button>
