@@ -58,6 +58,29 @@ export const apiClient = {
 
   async generateStory(userId: string, inputData: StoryInputData, onProgress?: (progress: number, status: string) => void): Promise<string> {
     try {
+      // Check if user has available story credits before generation
+      onProgress?.(5, 'Checking story credits...');
+      
+      const creditsResponse = await fetch(`${API_BASE_URL}/user/${userId}/credits`);
+      if (!creditsResponse.ok) {
+        throw new Error('Failed to check story credits');
+      }
+      
+      const creditsData = await creditsResponse.json();
+      if (!creditsData.success || creditsData.totalCredits <= 0) {
+        throw new Error('No story credits available. Please purchase credits to create a story.');
+      }
+      
+      // Consume one story credit before generation
+      const consumeResponse = await fetch(`${API_BASE_URL}/user/${userId}/consume-credit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      
+      if (!consumeResponse.ok) {
+        throw new Error('Failed to consume story credit');
+      }
+      
       // Import services needed for story generation
       const { generateCharacterDescription, splitStoryIntoPages, generateStoryImage } = await import('./geminiService');
       const { ApiStoryService, storybookToSaveData } = await import('./apiStoryService');
