@@ -1,169 +1,108 @@
-import React, { useState } from 'react';
-import { Layout, Button, Typography, Steps } from 'antd';
-import { ArrowLeftOutlined } from '@ant-design/icons';
+import React, { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { UserButton, useUser } from '@clerk/clerk-react';
-
-// Import existing components (we'll need to update their imports)
+import { useUser } from '@clerk/clerk-react';
 import StoryInputScreen from './StoryInputScreen';
-import CharacterSetupScreen from './CharacterSetupScreen';
-import GenerationScreen from './GenerationScreen';
-import StorybookReader from './StorybookReader';
+import StoryGenerationScreen from './StoryGenerationScreen';
+import { apiClient, StoryInputData } from '../services/apiClient';
 
-// Import existing types and hooks
-import { AppState, CharacterImage, Storybook } from '../types';
-import { useStoryGenerator } from '../hooks/useStoryGenerator';
-
-const { Header, Content } = Layout;
-const { Title, Text } = Typography;
-const { Step } = Steps;
+enum StoryCreationStep {
+  INPUT = 'input',
+  GENERATING = 'generating',
+  COMPLETE = 'complete'
+}
 
 const StoryCreator: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useUser();
-  const [appState, setAppState] = useState<AppState>(AppState.STORY_INPUT);
-  const [storyText, setStoryText] = useState<string>('');
-  const [characterImages, setCharacterImages] = useState<CharacterImage[]>([]);
-  const [storybook, setStorybook] = useState<Storybook | null>(null);
+  const [currentStep, setCurrentStep] = useState<StoryCreationStep>(StoryCreationStep.INPUT);
+  const [storyData, setStoryData] = useState<StoryInputData | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const { isGenerating, progress, generateStorybook } = useStoryGenerator();
-
-  const handleStorySubmit = (text: string) => {
-    setStoryText(text);
-    setAppState(AppState.CHARACTER_SETUP);
-  };
-
-  const handleCharacterSubmit = async (photos: CharacterImage[]) => {
-    setCharacterImages(photos);
-    setAppState(AppState.GENERATING);
-    const result = await generateStorybook(storyText, photos);
-    if (result) {
-      setStorybook(result);
-      setAppState(AppState.VIEWING_STORY);
-    } else {
-      alert('There was an error generating your storybook. Please try again.');
-      setAppState(AppState.CHARACTER_SETUP);
+  const handleStorySubmit = (data: StoryInputData) => {
+    if (!user?.id) {
+      setError('You must be logged in to create a story');
+      return;
     }
+    
+    setError(null);
+    setStoryData(data);
+    setCurrentStep(StoryCreationStep.GENERATING);
   };
 
-  const handleRestart = () => {
-    setStoryText('');
-    setCharacterImages([]);
-    setStorybook(null);
-    setAppState(AppState.STORY_INPUT);
-  };
+  const handleGenerationComplete = useCallback(() => {
+    setCurrentStep(StoryCreationStep.COMPLETE);
+    // Redirect to library after a short delay so users can see they completed the story
+    setTimeout(() => {
+      navigate('/library?show=library');
+    }, 2000);
+  }, [navigate]);
+  
+  const handleGenerationError = useCallback((errorMessage: string) => {
+    setError(errorMessage);
+    setCurrentStep(StoryCreationStep.INPUT);
+  }, []);
 
-  const getStepFromState = (state: AppState): number => {
-    switch (state) {
-      case AppState.STORY_INPUT:
-        return 0;
-      case AppState.CHARACTER_SETUP:
-        return 1;
-      case AppState.GENERATING:
-        return 2;
-      case AppState.VIEWING_STORY:
-        return 3;
-      default:
-        return 0;
-    }
-  };
-
-  const renderContent = () => {
-    switch (appState) {
-      case AppState.STORY_INPUT:
-        return <StoryInputScreen onSubmit={handleStorySubmit} />;
-      case AppState.CHARACTER_SETUP:
-        return <CharacterSetupScreen onSubmit={handleCharacterSubmit} />;
-      case AppState.GENERATING:
-        return <GenerationScreen progress={progress} />;
-      case AppState.VIEWING_STORY:
-        return storybook && (
-          <StorybookReader 
-            storybook={storybook} 
-            originalText={storyText}
-            characterImages={characterImages}
-            onRestart={handleRestart} 
-          />
-        );
-      default:
-        return <StoryInputScreen onSubmit={handleStorySubmit} />;
-    }
-  };
-
-  return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Header style={{ 
-        padding: '0 2rem', 
-        backgroundColor: 'white',
-        borderBottom: '1px solid #d9d9d9',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <Button 
-            type="text" 
-            icon={<ArrowLeftOutlined />} 
-            onClick={() => navigate('/dashboard')}
-          >
-            Back to Dashboard
-          </Button>
-          <Title level={3} style={{ margin: 0, color: '#1890ff' }}>
-            Story Creator
-          </Title>
-        </div>
-        
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <Text>Hello, {user?.firstName}</Text>
-          <UserButton 
-            appearance={{
-              elements: {
-                avatarBox: {
-                  width: '40px',
-                  height: '40px'
-                }
-              }
-            }}
-          />
-        </div>
-      </Header>
-      
-      <Layout style={{ backgroundColor: '#f0f2f5' }}>
-        <Content style={{ padding: '2rem' }}>
-          <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
-            {/* Progress Steps */}
-            <div style={{ 
-              backgroundColor: 'white', 
-              padding: '2rem', 
-              borderRadius: '8px',
-              marginBottom: '2rem',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-            }}>
-              <Steps 
-                current={getStepFromState(appState)} 
-                style={{ marginBottom: '2rem' }}
-              >
-                <Step title="Story Input" description="Write your story" />
-                <Step title="Characters" description="Add character photos" />
-                <Step title="Generation" description="AI creates your book" />
-                <Step title="Preview" description="Review & download" />
-              </Steps>
+  switch (currentStep) {
+    case StoryCreationStep.INPUT:
+      return <StoryInputScreen onSubmit={handleStorySubmit} />;
+    
+    case StoryCreationStep.GENERATING:
+      return (
+        <StoryGenerationScreen 
+          storyData={storyData!}
+          userId={user!.id}
+          onComplete={handleGenerationComplete}
+          onError={handleGenerationError}
+        />
+      );
+    
+    case StoryCreationStep.COMPLETE:
+      return (
+        <div className="min-h-screen bg-cream flex items-center justify-center">
+          <div className="text-center max-w-md mx-auto">
+            <div className="mb-6">
+              <div className="w-16 h-16 bg-primary rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg className="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
+              <h1 className="text-4xl font-bold text-text-primary mb-4">Story Complete! ✨</h1>
+              <p className="text-text-secondary mb-4">Your magical story has been created and saved to your library.</p>
+              <p className="text-text-muted text-sm">Redirecting you to your story library...</p>
             </div>
-
-            {/* Main Content */}
-            <div style={{ 
-              backgroundColor: 'white', 
-              borderRadius: '8px',
-              minHeight: '500px',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-            }}>
-              {renderContent()}
-            </div>
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
           </div>
-        </Content>
-      </Layout>
-    </Layout>
-  );
+        </div>
+      );
+    
+    default:
+      return (
+        <>
+          {error && (
+            <div className="min-h-screen bg-cream flex items-center justify-center">
+              <div className="text-center max-w-md mx-auto">
+                <div className="mb-6">
+                  <div className="w-16 h-16 bg-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <svg className="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  </div>
+                  <h1 className="text-2xl font-bold text-text-primary mb-4">Error Creating Story</h1>
+                  <p className="text-text-secondary mb-4">{error}</p>
+                  <button 
+                    onClick={() => setError(null)}
+                    className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors"
+                  >
+                    Try Again
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+          {!error && <StoryInputScreen onSubmit={handleStorySubmit} />}
+        </>
+      );
+  }
 };
 
 export default StoryCreator;

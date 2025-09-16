@@ -1,39 +1,31 @@
 import React from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { SignIn, SignUp } from '@clerk/clerk-react';
-import { Row, Col, Typography } from 'antd';
-
-const { Title } = Typography;
 
 const AuthLayout: React.FC<{ children: React.ReactNode; title: string }> = ({ children, title }) => {
   return (
-    <div style={{ 
-      minHeight: '100vh', 
-      backgroundColor: '#f0f2f5',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '2rem'
-    }}>
-      <Row justify="center" style={{ width: '100%' }}>
-        <Col xs={24} sm={20} md={16} lg={12} xl={8}>
-          <div style={{ 
-            backgroundColor: 'white',
-            padding: '2rem',
-            borderRadius: '8px',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-            textAlign: 'center'
-          }}>
-            <Title level={2} style={{ color: '#1890ff', marginBottom: '2rem' }}>
-              StorybookAI
-            </Title>
-            <Title level={3} style={{ marginBottom: '2rem' }}>
-              {title}
-            </Title>
-            {children}
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-8">
+      <div className="w-full max-w-md">
+        <div className="bg-white p-8 rounded-lg shadow-lg text-center">
+          <div className="flex items-center justify-center gap-3 mb-8">
+            <svg className="h-8 w-8 text-primary" fill="none" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+              <g clipPath="url(#clip0_6_330)">
+                <path clipRule="evenodd" d="M24 0.757355L47.2426 24L24 47.2426L0.757355 24L24 0.757355ZM21 35.7574V12.2426L9.24264 24L21 35.7574Z" fill="currentColor" fillRule="evenodd"></path>
+              </g>
+              <defs>
+                <clipPath id="clip0_6_330">
+                  <rect fill="white" height="48" width="48"></rect>
+                </clipPath>
+              </defs>
+            </svg>
+            <h1 className="text-2xl font-bold text-primary">StoryTime AI</h1>
           </div>
-        </Col>
-      </Row>
+          <h2 className="text-xl font-semibold text-gray-900 mb-8">
+            {title}
+          </h2>
+          {children}
+        </div>
+      </div>
     </div>
   );
 };
@@ -45,18 +37,18 @@ const AuthPages: React.FC = () => {
         path="/sign-in/*" 
         element={
           <AuthLayout title="Welcome Back">
-            <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <div className="flex justify-center">
               <SignIn 
                 routing="path"
                 path="/auth/sign-in"
                 signUpUrl="/auth/sign-up"
-                afterSignInUrl="/dashboard"
+                afterSignInUrl="/library"
                 appearance={{
                   elements: {
                     formButtonPrimary: {
-                      backgroundColor: '#1890ff',
+                      backgroundColor: '#ee7c2b',
                       '&:hover': {
-                        backgroundColor: '#40a9ff'
+                        backgroundColor: '#d66a1f'
                       }
                     },
                     rootBox: {
@@ -73,18 +65,18 @@ const AuthPages: React.FC = () => {
         path="/sign-up/*" 
         element={
           <AuthLayout title="Create Your Account">
-            <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <div className="flex justify-center">
               <SignUp 
                 routing="path"
                 path="/auth/sign-up"
                 signInUrl="/auth/sign-in"
-                afterSignUpUrl="/dashboard"
+                afterSignUpUrl="/library"
                 appearance={{
                   elements: {
                     formButtonPrimary: {
-                      backgroundColor: '#1890ff',
+                      backgroundColor: '#ee7c2b',
                       '&:hover': {
-                        backgroundColor: '#40a9ff'
+                        backgroundColor: '#d66a1f'
                       }
                     },
                     rootBox: {

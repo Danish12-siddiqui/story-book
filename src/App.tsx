@@ -1,15 +1,14 @@
-import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { ClerkProvider, SignedIn, SignedOut, useAuth } from '@clerk/clerk-react';
-import { ConfigProvider, Spin } from 'antd';
 
 // Import components
-import LandingPage from './components/LandingPage';
-import Dashboard from './components/Dashboard';
 import StoryCreator from './components/StoryCreator';
+import StoryLibrary from './components/StoryLibrary';
+import StoryReader from './components/StoryReader';
+import LandingPage from './components/LandingPage';
 import AuthPages from './components/AuthPages';
-import StoryViewer from './components/StoryViewer';
-import StoryEditor from './components/StoryEditor';
+
+
 
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
@@ -17,47 +16,42 @@ if (!PUBLISHABLE_KEY) {
   throw new Error('Missing Publishable Key');
 }
 
-const antdTheme = {
-  token: {
-    colorPrimary: '#1890ff',
-    colorBgContainer: '#ffffff',
-    fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-  },
-};
-
 function AppRoutes() {
   const { isLoaded } = useAuth();
   
   if (!isLoaded) {
     return (
-      <div style={{ 
-        display: 'flex', 
-        justifyContent: 'center', 
-        alignItems: 'center', 
-        height: '100vh' 
-      }}>
-        <Spin size="large" />
+      <div className="flex justify-center items-center h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
       </div>
     );
   }
 
   return (
     <Routes>
+      {/* Landing page for unauthenticated users */}
       <Route path="/" element={
-        <SignedOut>
-          <LandingPage />
-        </SignedOut>
+        <>
+          <SignedOut>
+            <LandingPage />
+          </SignedOut>
+          <SignedIn>
+            <Navigate to="/library" replace />
+          </SignedIn>
+        </>
       } />
       
+      {/* Authentication routes */}
       <Route path="/auth/*" element={
         <SignedOut>
           <AuthPages />
         </SignedOut>
       } />
       
-      <Route path="/dashboard" element={
+      {/* Protected routes - require authentication */}
+      <Route path="/library" element={
         <SignedIn>
-          <Dashboard />
+          <StoryLibrary />
         </SignedIn>
       } />
       
@@ -67,23 +61,42 @@ function AppRoutes() {
         </SignedIn>
       } />
       
-      <Route path="/story/:id" element={
+      <Route path="/story/:storyId" element={
         <SignedIn>
-          <StoryViewer />
+          <StoryReader />
         </SignedIn>
       } />
       
-      <Route path="/edit/:id" element={
-        <SignedIn>
-          <StoryEditor />
-        </SignedIn>
+      {/* Redirect unauthenticated users to landing page */}
+      <Route path="/library" element={
+        <SignedOut>
+          <Navigate to="/" replace />
+        </SignedOut>
       } />
       
-      {/* Redirect authenticated users to dashboard */}
+      <Route path="/create" element={
+        <SignedOut>
+          <Navigate to="/" replace />
+        </SignedOut>
+      } />
+      
+      <Route path="/story/:storyId" element={
+        <SignedOut>
+          <Navigate to="/" replace />
+        </SignedOut>
+      } />
+      
+      {/* Fallback routes */}
       <Route path="*" element={
         <SignedIn>
-          <Navigate to="/dashboard" replace />
+          <Navigate to="/library" replace />
         </SignedIn>
+      } />
+      
+      <Route path="*" element={
+        <SignedOut>
+          <Navigate to="/" replace />
+        </SignedOut>
       } />
     </Routes>
   );
@@ -92,13 +105,11 @@ function AppRoutes() {
 function App() {
   return (
     <ClerkProvider publishableKey={PUBLISHABLE_KEY}>
-      <ConfigProvider theme={antdTheme}>
-        <Router>
-          <div style={{ minHeight: '100vh', backgroundColor: '#f5f5f5' }}>
-            <AppRoutes />
-          </div>
-        </Router>
-      </ConfigProvider>
+      <Router>
+        <div className="min-h-screen bg-gray-100">
+          <AppRoutes />
+        </div>
+      </Router>
     </ClerkProvider>
   );
 }

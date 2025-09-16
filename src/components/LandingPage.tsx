@@ -1,166 +1,140 @@
 import React from 'react';
-import { Button, Typography, Row, Col, Card, Space } from 'antd';
-import { BookOutlined, ThunderboltOutlined, UserOutlined, StarOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
-
-const { Title, Paragraph } = Typography;
+import { Book, Zap, User, Star } from 'lucide-react';
+import Header from './common/Header';
 
 const LandingPage: React.FC = () => {
   const navigate = useNavigate();
 
   const features = [
     {
-      icon: <BookOutlined style={{ fontSize: '2rem', color: '#1890ff' }} />,
+      icon: <Book className="w-8 h-8 text-blue-500" />,
       title: 'AI Story Generation',
       description: 'Transform your ideas into beautifully crafted stories using advanced AI technology.'
     },
     {
-      icon: <ThunderboltOutlined style={{ fontSize: '2rem', color: '#1890ff' }} />,
+      icon: <Zap className="w-8 h-8 text-blue-500" />,
       title: 'Custom Illustrations',
       description: 'Generate unique illustrations based on your characters and story elements.'
     },
     {
-      icon: <UserOutlined style={{ fontSize: '2rem', color: '#1890ff' }} />,
+      icon: <User className="w-8 h-8 text-blue-500" />,
       title: 'Character Integration',
       description: 'Upload photos to create personalized characters in your stories.'
     },
     {
-      icon: <StarOutlined style={{ fontSize: '2rem', color: '#1890ff' }} />,
+      icon: <Star className="w-8 h-8 text-blue-500" />,
       title: 'Professional Quality',
       description: 'Create publication-ready storybooks with professional formatting.'
     }
   ];
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#f0f2f5' }}>
-      {/* Navigation */}
-      <div style={{ 
-        padding: '1rem 2rem', 
-        backgroundColor: 'white', 
-        borderBottom: '1px solid #d9d9d9',
-        position: 'sticky',
-        top: 0,
-        zIndex: 1000
-      }}>
-        <Row justify="space-between" align="middle">
-          <Col>
-            <Title level={3} style={{ margin: 0, color: '#1890ff' }}>
-              StorybookAI
-            </Title>
-          </Col>
-          <Col>
-            <Space>
-              <Button type="text" onClick={() => navigate('/auth/sign-in')}>
-                Sign In
-              </Button>
-              <Button type="primary" onClick={() => navigate('/auth/sign-up')}>
-                Get Started
-              </Button>
-            </Space>
-          </Col>
-        </Row>
-      </div>
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <header className="flex items-center justify-between whitespace-nowrap px-10 py-5">
+        <div className="flex items-center gap-4 text-text-primary">
+          <svg className="h-8 w-8 text-primary" fill="none" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+            <g clipPath="url(#clip0_6_330)">
+              <path clipRule="evenodd" d="M24 0.757355L47.2426 24L24 47.2426L0.757355 24L24 0.757355ZM21 35.7574V12.2426L9.24264 24L21 35.7574Z" fill="currentColor" fillRule="evenodd"></path>
+            </g>
+            <defs>
+              <clipPath id="clip0_6_330">
+                <rect fill="white" height="48" width="48"></rect>
+              </clipPath>
+            </defs>
+          </svg>
+          <h2 className="text-text-primary text-xl font-bold leading-tight tracking-[-0.015em]">StoryTime AI</h2>
+        </div>
+        <div className="flex flex-1 justify-end gap-6">
+          <div className="flex items-center gap-8">
+            <a className="text-base font-medium leading-normal hover:text-primary transition-colors" href="#features">Features</a>
+            <a className="text-base font-medium leading-normal hover:text-primary transition-colors" href="#about">About</a>
+          </div>
+          <button 
+            onClick={() => navigate('/auth/sign-in')}
+            className="flex min-w-[84px] max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-10 px-6 bg-transparent border border-border-light text-text-primary text-sm font-bold leading-normal tracking-[0.015em] hover:bg-gray-50 transition-colors"
+          >
+            <span className="truncate">Sign In</span>
+          </button>
+        </div>
+      </header>
 
       {/* Hero Section */}
-      <div style={{ padding: '4rem 2rem', textAlign: 'center' }}>
-        <Row justify="center">
-          <Col xs={24} md={18} lg={16}>
-            <Title level={1} style={{ fontSize: '3.5rem', marginBottom: '1rem' }}>
-              Create Magical Stories with AI
-            </Title>
-            <Paragraph style={{ fontSize: '1.2rem', marginBottom: '2rem', color: '#595959' }}>
-              Turn your family stories and photos into beautifully illustrated, 
-              personalized storybooks with the power of artificial intelligence.
-            </Paragraph>
-            <Space size="large">
-              <Button 
-                type="primary" 
-                size="large" 
-                onClick={() => navigate('/auth/sign-up')}
-                style={{ padding: '0 2rem', height: '3rem', fontSize: '1.1rem' }}
-              >
-                Start Creating Free
-              </Button>
-              <Button 
-                size="large" 
-                onClick={() => navigate('#features')}
-                style={{ height: '3rem', fontSize: '1.1rem' }}
-              >
-                Learn More
-              </Button>
-            </Space>
-          </Col>
-        </Row>
+      <div className="py-16 px-8 text-center">
+        <div className="max-w-4xl mx-auto">
+          <h1 className="text-5xl font-bold tracking-tight text-gray-900 mb-4">
+            Create Magical Stories with AI
+          </h1>
+          <p className="text-xl text-gray-600 mb-8">
+            Turn your family stories and photos into beautifully illustrated, 
+            personalized storybooks with the power of artificial intelligence.
+          </p>
+          <div className="flex justify-center space-x-4">
+            <button 
+              onClick={() => navigate('/auth/sign-up')}
+              className="bg-primary hover:bg-primary-dark text-white px-8 py-3 rounded-lg text-lg font-medium"
+            >
+              Start Creating Free
+            </button>
+            <button 
+              onClick={() => document.getElementById('features')?.scrollIntoView()}
+              className="border border-gray-300 hover:border-gray-400 text-gray-700 px-8 py-3 rounded-lg text-lg font-medium"
+            >
+              Learn More
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Features Section */}
-      <div id="features" style={{ padding: '4rem 2rem', backgroundColor: 'white' }}>
-        <Row justify="center">
-          <Col xs={24} lg={20}>
-            <Title level={2} style={{ textAlign: 'center', marginBottom: '3rem' }}>
-              Why Choose StorybookAI?
-            </Title>
-            <Row gutter={[32, 32]}>
-              {features.map((feature, index) => (
-                <Col key={index} xs={24} sm={12} lg={6}>
-                  <Card 
-                    style={{ 
-                      textAlign: 'center', 
-                      height: '100%',
-                      border: 'none',
-                      boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-                    }}
-                  >
-                    <div style={{ marginBottom: '1rem' }}>
-                      {feature.icon}
-                    </div>
-                    <Title level={4}>{feature.title}</Title>
-                    <Paragraph style={{ color: '#595959' }}>
-                      {feature.description}
-                    </Paragraph>
-                  </Card>
-                </Col>
-              ))}
-            </Row>
-          </Col>
-        </Row>
+      <div id="features" className="py-16 px-8 bg-white">
+        <div className="max-w-6xl mx-auto">
+          <h2 className="text-3xl font-bold text-center text-gray-900 mb-12">
+            Why Choose StoryTime AI?
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+            {features.map((feature, index) => (
+              <div key={index} className="text-center bg-white rounded-lg p-6 shadow-lg">
+                <div className="flex justify-center mb-4">
+                  {feature.icon}
+                </div>
+                <h3 className="text-xl font-semibold text-gray-900 mb-2">
+                  {feature.title}
+                </h3>
+                <p className="text-gray-600">
+                  {feature.description}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* CTA Section */}
-      <div style={{ padding: '4rem 2rem', backgroundColor: '#1890ff', textAlign: 'center' }}>
-        <Row justify="center">
-          <Col xs={24} md={16}>
-            <Title level={2} style={{ color: 'white', marginBottom: '1rem' }}>
-              Ready to Create Your Story?
-            </Title>
-            <Paragraph style={{ color: 'white', fontSize: '1.1rem', marginBottom: '2rem' }}>
-              Join thousands of users creating amazing personalized storybooks with AI
-            </Paragraph>
-            <Button 
-              type="primary" 
-              size="large"
-              onClick={() => navigate('/auth/sign-up')}
-              style={{ 
-                backgroundColor: 'white', 
-                color: '#1890ff',
-                border: 'none',
-                padding: '0 2rem',
-                height: '3rem',
-                fontSize: '1.1rem'
-              }}
-            >
-              Get Started Today
-            </Button>
-          </Col>
-        </Row>
+      <div className="py-16 px-8 bg-primary text-center">
+        <div className="max-w-4xl mx-auto">
+          <h2 className="text-3xl font-bold text-white mb-4">
+            Ready to Create Your Story?
+          </h2>
+          <p className="text-xl text-white mb-8">
+            Join thousands of users creating amazing personalized storybooks with AI
+          </p>
+          <button 
+            onClick={() => navigate('/auth/sign-up')}
+            className="bg-white text-primary hover:bg-gray-50 px-8 py-3 rounded-lg text-lg font-medium"
+          >
+            Get Started Today
+          </button>
+        </div>
       </div>
 
       {/* Footer */}
-      <div style={{ padding: '2rem', backgroundColor: '#001529', color: 'white', textAlign: 'center' }}>
-        <Paragraph style={{ color: 'white', margin: 0 }}>
-          © 2024 StorybookAI. All rights reserved.
-        </Paragraph>
-      </div>
+      <footer className="bg-gray-900 text-white py-8 text-center">
+        <p className="text-gray-300">
+          © 2024 StoryTime AI. All rights reserved.
+        </p>
+      </footer>
     </div>
   );
 };
