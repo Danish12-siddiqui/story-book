@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useUser } from '@clerk/clerk-react';
 import { apiClient, Story } from '../services/apiClient';
+import Header from './common/Header';
 
 interface StoryWithStatus extends Story {
   coverImage?: string;
@@ -9,6 +11,8 @@ interface StoryWithStatus extends Story {
 
 const StoryLibrary: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useUser();
+  const [searchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState('Date Created');
   const [filterBy, setFilterBy] = useState('All');
@@ -16,69 +20,47 @@ const StoryLibrary: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Mock stories for demo - remove when API is working
-  const mockStories: StoryWithStatus[] = [
-    {
-      id: '1',
-      title: 'The Magical Treehouse Adventure',
-      description: 'A young girl discovers a treehouse that transports her to different worlds.',
-      coverImage: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBncLasCvtNaQFX-o32doixHYTdYp8HKsILthNUbx3pkyY_eu5KCYu9KkPCGDCORHR4bB0682zODdy-MSEFM4qvc3jw1W5i323NOy5u7HPKdu49KxfHNSqObMzHhHXvIQx3sgxFfm6Qq7R0JW-boCn5-_tV7iqDsn-WdXNs5UPi_T-1iPvNYygVtQCviNSD5B_Lhh2puFNVOWGIt-uHjsUwktflxjVRaCkYT7RJbRHJTMAPxUDc1nxMbw81oE9_1P5gsyGc_6h2cz8',
-      downloadStatus: 'idle'
-    },
-    {
-      id: '2',
-      title: 'The Mystery of the Missing Toy',
-      description: 'A boy and his dog solve the mystery of a missing toy.',
-      coverImage: 'https://lh3.googleusercontent.com/aida-public/AB6AXuC6aVFpUgoJeb1VY7HbwMd4UVQ0RRgasXlB6BvZTAx5l-xDFUpoQ6aXUGRw--3uWRIgYR7locD6Nl0MET50rXmrHSKB5dnX3zeuZm3M1dO15epa02T5PQ617wBHDbyviZ0_Cgd-kOW19ybQ7DmKlBrbFNqe0Vy4dK8FUj-UjBRTpQvh-RT2F8Gb_G0eHtOotX1TVtrPT0Y6nlihXr68Fkjxh3s3YWX4x4AWo9Jmdz_6iK2WMIBeS_V6hTXry-y4u6vFkDT7SFdGfhM',
-      downloadStatus: 'downloading'
-    },
-    {
-      id: '3',
-      title: 'The Day the Animals Talked',
-      description: 'Animals gain the ability to speak for a day, leading to hilarious situations.',
-      coverImage: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAtRFtQyZSrXwi0QGGQ3qYnNtNceS1XmPwLvLRbCBFeyyJMDoWeobE21KMP0yqMAVvKK8pmJ_nmESWybDddjnmAOSQ-TNkxe82L5o1ZBe__MxTgDiKqHvHe9Ekyrqo5_tX5NaTZPBdL-ZH2DwSbwr9yKBDXtduoi4ttx56J7xa6M7K9h4ScGFdtufC8gf5GD_WLvF3KrXK55ar-9UXh1wDHMBX7U_FsGJbDI09-JD02EZNk-_FeQM_qayxXly2JdabiAWYD3zmDsqs',
-      downloadStatus: 'completed'
-    },
-    {
-      id: '4',
-      title: 'The Journey to the Crystal Cave',
-      description: 'Two friends embark on a quest to find a legendary crystal cave.',
-      coverImage: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAe0Aq-MgBlAhOeFYo5YwMnO5BqIopVqbJbUr7M3zmsEz0JOKBk9uBZEYmf3cL4xW0qBA-4ZaJwKkqzJouMZutoc7LxjwDpbncA0LA3hxhH-izoz4oeQZBRVpfJYz-_zItWjY8n7ozV7_rduWgLFcI84x3ii72tG-ojrd_RuJOZlJPB7Pv5TCYFjBKkDGCaCXh1wsVfcb6bUvVXIZ9FED1dtB6HwTF4jgv_9qn_nSFJK_oq37kq7hUsouk1Av5yKHMfyifw6wbzRsU',
-      downloadStatus: 'idle'
-    },
-    {
-      id: '5',
-      title: 'The Secret of the Whispering Woods',
-      description: 'A group of kids uncovers the secrets of a mysterious forest.',
-      coverImage: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCeXBBP_d2AgkHTeNNJUDR4WKlqmmSM6-HBsopYPzphydoBJHUWwiI49bvPSWSWyN7NpUGke8Xfu0rYv_b6QvfGuHdsuDKwzU27U2tXUvKeCrHtnnvrBG57hNnuCv354JlfpTPavHKHghOC3bQO2JrFK7jazkDby2P1d-BA8-shXh8FaZrqNh9y2D72D1bgFYKNfXs5SFjcVyfvr39eo_uSPmJ3tRkhTbU-AnDACZmt62_Eczm4l2f3ujdAgtFMQcdA--dfCBd1roU',
-      downloadStatus: 'completed'
-    },
-    {
-      id: '6',
-      title: 'The Little Star That Lost Its Shine',
-      description: 'A small star goes on an adventure to find its lost shine.',
-      coverImage: 'https://lh3.googleusercontent.com/aida-public/AB6AXuC9fqmH35cwzTeBOHdFZH_cVhmTfe-V4nP-AqhHdOh5bWMDlz3tK7mxgHJxLsKNyAwL00zLCfULt10Ywty8GR_YYJIWYMH53qTzLqztsxnNzkK9_i_YdwajBxKW_FgTkPV49C8Xh0Eu2KXkgfiBio0uRN2X7Mgnc5HOojNn2l6bKCKQi5g536EH8fBBPvZyVzdsv2hXgnz08HSGSM00WpGi6jptHnH_uFpju8bT4tKT9K_KTDJVuHgsdRG7eyAUo33DIcT7lNfiXS4',
-      downloadStatus: 'idle'
-    }
-  ];
+  // No mock stories - start with empty state
 
-  // Load stories from API (currently using mock data)
+  // Load stories from API
   useEffect(() => {
     const loadStories = async () => {
       try {
         setLoading(true);
-        // For now, use mock stories
-        setStories(mockStories);
+        if (user?.id) {
+          // Load stories from real API
+          const userStories = await apiClient.getUserStories(user.id);
+          setStories(userStories.map(story => ({
+            ...story,
+            description: story.pages?.[0]?.text?.substring(0, 100) + '...' || 'A magical story',
+            coverImage: story.pages?.[0]?.imageUrl || 'https://via.placeholder.com/400x600/e5e7eb/9ca3af?text=No+Image',
+            downloadStatus: 'completed' as const
+          })));
+        }
       } catch (err) {
-        setError('Failed to load stories');
         console.error('Error loading stories:', err);
+        setError('Failed to load your stories');
+        setStories([]);
       } finally {
         setLoading(false);
       }
     };
 
     loadStories();
-  }, []);
+  }, [user?.id]);
+
+  // Redirect to create story if no stories exist and not loading
+  useEffect(() => {
+    if (!loading && stories.length === 0 && user?.id) {
+      // Check if user explicitly wants to stay on library page
+      const showLibrary = searchParams.get('show') === 'library';
+      
+      if (!showLibrary) {
+        // Auto-redirect to story creation for first-time users
+        navigate('/create');
+      }
+    }
+  }, [loading, stories.length, user?.id, navigate, searchParams]);
 
   const handleDownload = (storyId: string) => {
     setStories(stories.map(story => {
@@ -124,36 +106,7 @@ const StoryLibrary: React.FC = () => {
   return (
     <div className="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-[#f9f6f4]">
       {/* Header */}
-      <header className="sticky top-0 z-10 flex items-center justify-between whitespace-nowrap border-b border-b-[#EAE5E1] bg-[#f9f6f4]/80 px-10 py-4 backdrop-blur-sm">
-        <a className="flex items-center gap-3 text-2xl font-bold" href="#">
-          <svg className="h-8 w-8 text-primary" fill="none" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
-            <g clipPath="url(#clip0_6_330)">
-              <path clipRule="evenodd" d="M24 0.757355L47.2426 24L24 47.2426L0.757355 24L24 0.757355ZM21 35.7574V12.2426L9.24264 24L21 35.7574Z" fill="currentColor" fillRule="evenodd"></path>
-            </g>
-            <defs>
-              <clipPath id="clip0_6_330">
-                <rect fill="white" height="48" width="48"></rect>
-              </clipPath>
-            </defs>
-          </svg>
-          <h1 className="hidden md:block">StoryTime AI</h1>
-        </a>
-        <div className="flex items-center gap-4">
-          <button className="hidden md:flex items-center justify-center rounded-full bg-white p-2.5 text-text-muted transition-colors hover:bg-white/80">
-            <span className="material-symbols-outlined">search</span>
-          </button>
-          <button className="hidden md:flex items-center justify-center rounded-full bg-white p-2.5 text-text-muted transition-colors hover:bg-white/80">
-            <span className="material-symbols-outlined">settings</span>
-          </button>
-          <div className="h-10 w-10 overflow-hidden rounded-full bg-cover bg-center">
-            <img 
-              alt="User avatar" 
-              className="h-full w-full object-cover" 
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuDbmrGg-Td67l7gLllE9sEaxHpC49FkMbhtG9eskgFL6GWSi-m6rSDQ8bVMlcuRBDlB-JnS1oPBsVeZoi3iqHgOyLY1SQgE2UqDPo1e_326d1w5qj3EMC58H6J2m7G7ekjs31cPTrv206deMru3xwmudgxz-D54ZdLvcH9aqkZZ_2WkyCArdYOMpLbg0GNTv7CIV8njh2FZfLsUPC-1rJY9KE6Foj6GuTbIMA1gS2dFaPGzyGla1DoNFmuE4VdHdMoxD5fY8WTyyog"
-            />
-          </div>
-        </div>
-      </header>
+      <Header showUserButton={true} />
 
       {/* Main Content */}
       <main className="flex-1 px-4 py-8 sm:px-6 md:px-10 lg:px-16 xl:px-24">
@@ -270,9 +223,27 @@ const StoryLibrary: React.FC = () => {
           </div>
           
           {/* No Results */}
-          {filteredStories.length === 0 && (
+          {filteredStories.length === 0 && !loading && (
             <div className="text-center py-12">
-              <p className="text-text-muted text-lg">No stories found matching your search.</p>
+              {stories.length === 0 ? (
+                <div>
+                  <div className="mb-6">
+                    <svg className="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                    </svg>
+                    <h3 className="text-xl font-semibold text-text-primary mb-2">Your Story Library is Empty</h3>
+                    <p className="text-text-muted mb-6">Start creating magical stories for your children!</p>
+                  </div>
+                  <button 
+                    onClick={() => navigate('/create')}
+                    className="bg-primary text-white px-8 py-3 rounded-lg font-medium text-lg hover:bg-primary-dark transition-colors shadow-sm"
+                  >
+                    Create Your First Story
+                  </button>
+                </div>
+              ) : (
+                <p className="text-text-muted text-lg">No stories found matching your search.</p>
+              )}
             </div>
           )}
         </div>

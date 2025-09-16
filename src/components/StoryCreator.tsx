@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useUser } from '@clerk/clerk-react';
 import StoryInputScreen from './StoryInputScreen';
 import StoryGenerationScreen from './StoryGenerationScreen';
+import { apiClient, StoryInputData } from '../services/apiClient';
 
 enum StoryCreationStep {
   INPUT = 'input',
@@ -9,18 +12,34 @@ enum StoryCreationStep {
 }
 
 const StoryCreator: React.FC = () => {
+  const navigate = useNavigate();
+  const { user } = useUser();
   const [currentStep, setCurrentStep] = useState<StoryCreationStep>(StoryCreationStep.INPUT);
-  const [storyData, setStoryData] = useState<any>(null);
+  const [storyData, setStoryData] = useState<StoryInputData | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleStorySubmit = (data: any) => {
+  const handleStorySubmit = (data: StoryInputData) => {
+    if (!user?.id) {
+      setError('You must be logged in to create a story');
+      return;
+    }
+    
+    setError(null);
     setStoryData(data);
     setCurrentStep(StoryCreationStep.GENERATING);
   };
 
   const handleGenerationComplete = () => {
     setCurrentStep(StoryCreationStep.COMPLETE);
-    // Here you could navigate to the story viewer or show completion message
-    console.log('Story generation complete!', storyData);
+    // Redirect to library after a short delay so users can see they completed the story
+    setTimeout(() => {
+      navigate('/library?show=library');
+    }, 2000);
+  };
+  
+  const handleGenerationError = (errorMessage: string) => {
+    setError(errorMessage);
+    setCurrentStep(StoryCreationStep.INPUT);
   };
 
   switch (currentStep) {
@@ -28,20 +47,61 @@ const StoryCreator: React.FC = () => {
       return <StoryInputScreen onSubmit={handleStorySubmit} />;
     
     case StoryCreationStep.GENERATING:
-      return <StoryGenerationScreen onComplete={handleGenerationComplete} />;
+      return (
+        <StoryGenerationScreen 
+          storyData={storyData!}
+          userId={user!.id}
+          onComplete={handleGenerationComplete}
+          onError={handleGenerationError}
+        />
+      );
     
     case StoryCreationStep.COMPLETE:
       return (
         <div className="min-h-screen bg-cream flex items-center justify-center">
-          <div className="text-center">
-            <h1 className="text-4xl font-bold text-text-primary mb-4">Story Complete!</h1>
-            <p className="text-text-secondary">Your magical story has been created.</p>
+          <div className="text-center max-w-md mx-auto">
+            <div className="mb-6">
+              <div className="w-16 h-16 bg-primary rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg className="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
+              <h1 className="text-4xl font-bold text-text-primary mb-4">Story Complete! ✨</h1>
+              <p className="text-text-secondary mb-4">Your magical story has been created and saved to your library.</p>
+              <p className="text-text-muted text-sm">Redirecting you to your story library...</p>
+            </div>
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
           </div>
         </div>
       );
     
     default:
-      return <StoryInputScreen onSubmit={handleStorySubmit} />;
+      return (
+        <>
+          {error && (
+            <div className="min-h-screen bg-cream flex items-center justify-center">
+              <div className="text-center max-w-md mx-auto">
+                <div className="mb-6">
+                  <div className="w-16 h-16 bg-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <svg className="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  </div>
+                  <h1 className="text-2xl font-bold text-text-primary mb-4">Error Creating Story</h1>
+                  <p className="text-text-secondary mb-4">{error}</p>
+                  <button 
+                    onClick={() => setError(null)}
+                    className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors"
+                  >
+                    Try Again
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+          {!error && <StoryInputScreen onSubmit={handleStorySubmit} />}
+        </>
+      );
   }
 };
 

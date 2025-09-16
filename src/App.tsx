@@ -1,59 +1,102 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { ClerkProvider, SignedIn, SignedOut, useAuth } from '@clerk/clerk-react';
 
 // Import components
 import StoryCreator from './components/StoryCreator';
 import StoryLibrary from './components/StoryLibrary';
 import StoryReader from './components/StoryReader';
+import LandingPage from './components/LandingPage';
+import AuthPages from './components/AuthPages';
 
 
+
+const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+
+if (!PUBLISHABLE_KEY) {
+  throw new Error('Missing Publishable Key');
+}
 
 function AppRoutes() {
+  const { isLoaded } = useAuth();
+  
+  if (!isLoaded) {
+    return (
+      <div className="flex justify-center items-center h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
 
   return (
     <Routes>
-      {/* Default route - simple test */}
+      {/* Landing page for unauthenticated users */}
       <Route path="/" element={
-        <div className="min-h-screen bg-cream flex items-center justify-center">
-          <div className="text-center">
-            <h1 className="text-4xl font-bold text-primary mb-4">StorybookAI</h1>
-            <p className="text-text-secondary mb-6">Welcome to your story creation platform</p>
-            <div className="space-x-4">
-              <button 
-                onClick={() => window.location.href = '/library'}
-                className="bg-primary text-white px-6 py-3 rounded-lg hover:bg-primary-dark transition-colors"
-              >
-                View Library
-              </button>
-              <button 
-                onClick={() => window.location.href = '/create'}
-                className="border border-primary text-primary px-6 py-3 rounded-lg hover:bg-primary hover:text-white transition-colors"
-              >
-                Create Story
-              </button>
-            </div>
-          </div>
-        </div>
+        <>
+          <SignedOut>
+            <LandingPage />
+          </SignedOut>
+          <SignedIn>
+            <Navigate to="/library" replace />
+          </SignedIn>
+        </>
       } />
       
-      <Route path="/library" element={<StoryLibrary />} />
+      {/* Authentication routes */}
+      <Route path="/auth/*" element={
+        <SignedOut>
+          <AuthPages />
+        </SignedOut>
+      } />
       
-      <Route path="/create" element={<StoryCreator />} />
+      {/* Protected routes - require authentication */}
+      <Route path="/library" element={
+        <SignedIn>
+          <StoryLibrary />
+        </SignedIn>
+      } />
       
-      <Route path="/story/:storyId" element={<StoryReader />} />
+      <Route path="/create" element={
+        <SignedIn>
+          <StoryCreator />
+        </SignedIn>
+      } />
       
-      {/* Fallback */}
+      <Route path="/story/:storyId" element={
+        <SignedIn>
+          <StoryReader />
+        </SignedIn>
+      } />
+      
+      {/* Redirect unauthenticated users to landing page */}
+      <Route path="/library" element={
+        <SignedOut>
+          <Navigate to="/" replace />
+        </SignedOut>
+      } />
+      
+      <Route path="/create" element={
+        <SignedOut>
+          <Navigate to="/" replace />
+        </SignedOut>
+      } />
+      
+      <Route path="/story/:storyId" element={
+        <SignedOut>
+          <Navigate to="/" replace />
+        </SignedOut>
+      } />
+      
+      {/* Fallback routes */}
       <Route path="*" element={
-        <div className="min-h-screen bg-cream flex items-center justify-center">
-          <div className="text-center">
-            <h1 className="text-2xl font-bold text-text-primary mb-4">Page Not Found</h1>
-            <button 
-              onClick={() => window.location.href = '/'}
-              className="bg-primary text-white px-4 py-2 rounded-lg"
-            >
-              Go Home
-            </button>
-          </div>
-        </div>
+        <SignedIn>
+          <Navigate to="/library" replace />
+        </SignedIn>
+      } />
+      
+      <Route path="*" element={
+        <SignedOut>
+          <Navigate to="/" replace />
+        </SignedOut>
       } />
     </Routes>
   );
@@ -61,11 +104,13 @@ function AppRoutes() {
 
 function App() {
   return (
-    <Router>
-      <div className="min-h-screen bg-gray-100">
-        <AppRoutes />
-      </div>
-    </Router>
+    <ClerkProvider publishableKey={PUBLISHABLE_KEY}>
+      <Router>
+        <div className="min-h-screen bg-gray-100">
+          <AppRoutes />
+        </div>
+      </Router>
+    </ClerkProvider>
   );
 }
 

@@ -1,74 +1,67 @@
 import React, { useState, useEffect } from 'react';
+import Header from './common/Header';
+import { apiClient, StoryInputData } from '../services/apiClient';
 
 interface StoryGenerationScreenProps {
+  storyData: StoryInputData;
+  userId: string;
   onComplete?: () => void;
+  onError?: (error: string) => void;
 }
 
-const StoryGenerationScreen: React.FC<StoryGenerationScreenProps> = ({ onComplete }) => {
+const StoryGenerationScreen: React.FC<StoryGenerationScreenProps> = ({ 
+  storyData, 
+  userId, 
+  onComplete, 
+  onError 
+}) => {
   const [progress, setProgress] = useState(0);
-  const [currentStatus, setCurrentStatus] = useState('Illustrating characters...');
-
-  const statusMessages = [
-    'Illustrating characters...',
-    'creating a world...',
-    'writing the plot...',
-    'Adding magical touches...',
-    'Bringing your story to life...'
-  ];
+  const [currentStatus, setCurrentStatus] = useState('Starting story generation...');
+  const [isGenerating, setIsGenerating] = useState(true);
 
   useEffect(() => {
-    // Simulate progress and status updates
-    const progressInterval = setInterval(() => {
-      setProgress(prev => {
-        if (prev >= 100) {
-          clearInterval(progressInterval);
-          if (onComplete) {
-            setTimeout(onComplete, 1000); // Wait a bit before calling onComplete
+    const generateStory = async () => {
+      try {
+        setIsGenerating(true);
+        setProgress(0);
+        setCurrentStatus('Starting story generation...');
+        
+        await apiClient.generateStory(
+          userId, 
+          storyData,
+          (progressValue: number, status: string) => {
+            setProgress(progressValue);
+            setCurrentStatus(status);
           }
-          return 100;
+        );
+        
+        // Story generation completed successfully
+        setProgress(100);
+        setCurrentStatus('✨ Your magical story is ready! ✨');
+        setIsGenerating(false);
+        
+        if (onComplete) {
+          setTimeout(onComplete, 1500);
         }
-        return prev + Math.random() * 10;
-      });
-    }, 500);
-
-    const statusInterval = setInterval(() => {
-      setCurrentStatus(prev => {
-        const currentIndex = statusMessages.indexOf(prev);
-        const nextIndex = (currentIndex + 1) % statusMessages.length;
-        return statusMessages[nextIndex];
-      });
-    }, 2000);
-
-    return () => {
-      clearInterval(progressInterval);
-      clearInterval(statusInterval);
+        
+      } catch (error) {
+        console.error('Story generation failed:', error);
+        setIsGenerating(false);
+        
+        if (onError) {
+          onError(error instanceof Error ? error.message : 'Failed to generate story');
+        }
+      }
     };
-  }, [onComplete]);
+    
+    generateStory();
+  }, [storyData, userId, onComplete, onError]);
 
   return (
     <div className="relative flex h-auto min-h-screen w-full flex-col group/design-root overflow-x-hidden">
       <div className="layout-container flex h-full grow flex-col">
         {/* Header */}
-        <header className="flex items-center justify-between whitespace-nowrap px-10 py-5">
-          <div className="flex items-center gap-4 text-text-primary">
-            <img 
-              alt="StoryTime logo" 
-              className="h-8 w-8" 
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuDrPCOen7Gi8QDOe9orpSgIK--WabWu3MweN15Wok6iWLGOGPrr-gOs_kNW-qjOJ66YqlGSuGEagCrBIXrl6AU43oMh4OiCzcrNYub_9VaXuNolfgk0ugQirUW7tFRcwBVT1S5Rt3ZwajV1Rp-OA6fO_8g5JdG9jIrNaeAdscSC9pkH0ZO-BUJb_AdXtuBlix9xyfVTgqbG602jFQwjP1HVxY54D6vxRNyibgLdt5-JVWhR05JSZBaCTmX0OFF30k5mOmAGNBiSVfU"
-            />
-            <h2 className="text-text-primary text-xl font-bold leading-tight tracking-[-0.015em]">StoryTime</h2>
-          </div>
-          <div className="flex flex-1 justify-end gap-6">
-            <div className="flex items-center gap-8">
-              <a className="text-base font-medium leading-normal hover:text-primary transition-colors" href="#">Home</a>
-              <a className="text-base font-medium leading-normal hover:text-primary transition-colors" href="#">My Stories</a>
-              <a className="text-base font-medium leading-normal hover:text-primary transition-colors" href="#">About</a>
-            </div>
-            <button className="flex min-w-[84px] max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-10 px-6 bg-transparent border border-border-light text-text-primary text-sm font-bold leading-normal tracking-[0.015em] hover:bg-gray-50 transition-colors">
-              <span className="truncate">Log In</span>
-            </button>
-          </div>
-        </header>
+        <Header showUserButton={true} />
 
         {/* Main Content */}
         <main className="px-10 flex flex-1 flex-col justify-center items-center py-12 text-center">
@@ -94,12 +87,15 @@ const StoryGenerationScreen: React.FC<StoryGenerationScreenProps> = ({ onComplet
 
             {/* Title */}
             <h1 className="text-4xl font-bold tracking-tight text-text-primary sm:text-5xl">
-              Generating your magical story...
+              {isGenerating ? 'Generating your magical story...' : 'Story Complete!'}
             </h1>
 
             {/* Subtitle */}
             <p className="text-lg text-text-secondary">
-              Our AI is crafting your adventure. The magic is happening now!
+              {isGenerating 
+                ? 'Our AI is crafting your adventure. The magic is happening now!' 
+                : 'Your personalized storybook is ready to read!'
+              }
             </p>
 
             {/* Progress Bar */}
@@ -114,12 +110,17 @@ const StoryGenerationScreen: React.FC<StoryGenerationScreenProps> = ({ onComplet
             <p className="text-sm text-text-muted animate-pulse">
               {currentStatus}
             </p>
+            
+            {/* Progress Percentage */}
+            <p className="text-xs text-text-muted font-mono">
+              {Math.round(progress)}% complete
+            </p>
 
             {/* Completion Message */}
-            {progress >= 100 && (
+            {progress >= 100 && !isGenerating && (
               <div className="mt-4 animate-fade-in">
                 <p className="text-primary font-semibold">
-                  ✨ Your magical story is ready! ✨
+                  {currentStatus}
                 </p>
               </div>
             )}

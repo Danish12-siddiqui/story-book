@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Header from './common/Header';
 
 interface PhotoUpload {
   id: string;
@@ -89,26 +90,7 @@ const StoryInputScreen: React.FC<StoryInputScreenProps> = ({ onSubmit }) => {
     <div className="relative flex h-auto min-h-screen w-full flex-col group/design-root overflow-x-hidden">
       <div className="layout-container flex h-full grow flex-col">
         {/* Header */}
-        <header className="flex items-center justify-between whitespace-nowrap px-10 py-5">
-          <div className="flex items-center gap-4 text-text-primary">
-            <img 
-              alt="StoryTime logo" 
-              className="h-8 w-8" 
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuDrPCOen7Gi8QDOe9orpSgIK--WabWu3MweN15Wok6iWLGOGPrr-gOs_kNW-qjOJ66YqlGSuGEagCrBIXrl6AU43oMh4OiCzcrNYub_9VaXuNolfgk0ugQirUW7tFRcwBVT1S5Rt3ZwajV1Rp-OA6fO_8g5JdG9jIrNaeAdscSC9pkH0ZO-BUJb_AdXtuBlix9xyfVTgqbG602jFQwjP1HVxY54D6vxRNyibgLdt5-JVWhR05JSZBaCTmX0OFF30k5mOmAGNBiSVfU"
-            />
-            <h2 className="text-text-primary text-xl font-bold leading-tight tracking-[-0.015em]">StoryTime</h2>
-          </div>
-          <div className="flex flex-1 justify-end gap-6">
-            <div className="flex items-center gap-8">
-              <a className="text-base font-medium leading-normal hover:text-primary transition-colors" href="#">Home</a>
-              <a className="text-base font-medium leading-normal hover:text-primary transition-colors" href="#">My Stories</a>
-              <a className="text-base font-medium leading-normal hover:text-primary transition-colors" href="#">About</a>
-            </div>
-            <button className="flex min-w-[84px] max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-10 px-6 bg-transparent border border-border-light text-text-primary text-sm font-bold leading-normal tracking-[0.015em] hover:bg-gray-50 transition-colors">
-              <span className="truncate">Log In</span>
-            </button>
-          </div>
-        </header>
+        <Header showUserButton={true} />
 
         {/* Main Content */}
         <main className="px-10 flex flex-1 justify-center py-12">
