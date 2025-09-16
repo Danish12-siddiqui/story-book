@@ -18,7 +18,9 @@ const StoryGenerationScreen: React.FC<StoryGenerationScreenProps> = ({
   const [progress, setProgress] = useState(0);
   const [currentStatus, setCurrentStatus] = useState('Starting story generation...');
   const [isGenerating, setIsGenerating] = useState(true);
+  const [estimatedTime, setEstimatedTime] = useState(5); // Much faster now!
   const generationStartedRef = useRef(false);
+  const startTimeRef = useRef<number>(0);
 
   useEffect(() => {
     // Prevent multiple simultaneous generations
@@ -36,12 +38,21 @@ const StoryGenerationScreen: React.FC<StoryGenerationScreenProps> = ({
         setProgress(0);
         setCurrentStatus('Starting story generation...');
         
+        startTimeRef.current = Date.now();
+
         await apiClient.generateStory(
-          userId, 
+          userId,
           storyData,
           (progressValue: number, status: string) => {
             setProgress(progressValue);
             setCurrentStatus(status);
+
+            // Update estimated time based on progress - much faster now!
+            if (progressValue > 0) {
+              const elapsed = (Date.now() - startTimeRef.current) / 1000;
+              const estimated = (elapsed / progressValue) * (100 - progressValue);
+              setEstimatedTime(Math.max(1, Math.floor(estimated))); // Min 1 second
+            }
           }
         );
         
@@ -124,10 +135,13 @@ const StoryGenerationScreen: React.FC<StoryGenerationScreenProps> = ({
               {currentStatus}
             </p>
             
-            {/* Progress Percentage */}
-            <p className="text-xs text-text-muted font-mono">
-              {Math.round(progress)}% complete
-            </p>
+            {/* Progress Percentage and Time Estimate */}
+            <div className="text-xs text-text-muted font-mono space-y-1">
+              <p>{Math.round(progress)}% complete</p>
+              {isGenerating && progress > 0 && progress < 100 && (
+                <p>Estimated time remaining: ~{estimatedTime}s</p>
+              )}
+            </div>
 
             {/* Completion Message */}
             {progress >= 100 && !isGenerating && (

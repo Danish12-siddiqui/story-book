@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
 import { apiClient, Story } from '../services/apiClient';
+import { offlineStorage } from '../services/offlineService';
 import Header from './common/Header';
 
 interface StoryWithStatus extends Story {
@@ -62,22 +63,58 @@ const StoryLibrary: React.FC = () => {
     }
   }, [loading, stories.length, user?.id, navigate, searchParams]);
 
-  const handleDownload = (storyId: string) => {
+  const handleDownload = async (storyId: string) => {
+    if (!user?.id) return;
+
+    // Check if already downloaded offline
+    if (offlineStorage.isStoryOffline(storyId, user.id)) {
+      alert('📱 Story already available offline!');
+      return;
+    }
+
     setStories(stories.map(story => {
       if (story.id === storyId) {
         if (story.downloadStatus === 'idle') {
           // Start download
           const updatedStory = { ...story, downloadStatus: 'downloading' as const };
-          
-          // Simulate download completion after 3 seconds
-          setTimeout(() => {
-            setStories(prev => prev.map(s => 
-              s.id === storyId 
-                ? { ...s, downloadStatus: 'completed' as const }
-                : s
-            ));
-          }, 3000);
-          
+
+          // Real offline download
+          (async () => {
+            try {
+              // Get full story data from API
+              const fullStory = await apiClient.getStory(storyId, user.id);
+
+              if (fullStory) {
+                // Save to offline storage
+                const success = await offlineStorage.saveStoryOffline(fullStory, user.id);
+
+                if (success) {
+                  // Update UI to completed
+                  setStories(prev => prev.map(s =>
+                    s.id === storyId
+                      ? { ...s, downloadStatus: 'completed' as const }
+                      : s
+                  ));
+
+                  // Show success notification
+                  alert('✅ Story downloaded for offline reading!');
+                } else {
+                  throw new Error('Failed to save offline');
+                }
+              }
+            } catch (error) {
+              console.error('Download failed:', error);
+              alert('❌ Download failed. Please try again.');
+
+              // Reset download status
+              setStories(prev => prev.map(s =>
+                s.id === storyId
+                  ? { ...s, downloadStatus: 'idle' as const }
+                  : s
+              ));
+            }
+          })();
+
           return updatedStory;
         }
       }
@@ -176,10 +213,14 @@ const StoryLibrary: React.FC = () => {
             {filteredStories.map((story) => (
               <div key={story.id} className="group flex flex-col overflow-hidden rounded-lg bg-white shadow-md transition-shadow duration-300 hover:shadow-xl">
                 {/* Story Cover */}
-                <button 
-                  className="relative block overflow-hidden w-full text-left"
-                  onClick={() => story.downloadStatus === 'completed' && navigate(`/story/${story.id}`)}
-                  disabled={story.downloadStatus !== 'completed'}
+                <button
+                  className="relative block overflow-hidden w-full text-left cursor-pointer"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    console.log('Story clicked:', story.id, story.title);
+                    navigate(`/story/${story.id}`);
+                  }}
                 >
                   <img 
                     alt="Storybook cover" 
@@ -187,13 +228,6 @@ const StoryLibrary: React.FC = () => {
                     src={story.coverImage}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
-                  {story.downloadStatus !== 'completed' && (
-                    <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                      <span className="text-white text-sm bg-black/70 px-3 py-1 rounded-full">
-                        {story.downloadStatus === 'downloading' ? 'Downloading...' : 'Download to Read'}
-                      </span>
-                    </div>
-                  )}
                   <div className="absolute bottom-0 left-0 p-4">
                     <h3 className="text-lg font-bold text-white">{story.title}</h3>
                   </div>

@@ -8,8 +8,21 @@ if (!process.env.API_KEY) {
 
 const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
+// Optimized file processing with compression and caching
+const processedFileCache = new Map<string, { mimeType: string; data: string }>();
+
 const fileToGenerativePart = (file: File) => {
   return new Promise<{ mimeType: string; data: string }>((resolve, reject) => {
+    // Create cache key based on file properties
+    const cacheKey = `${file.name}-${file.size}-${file.lastModified}`;
+
+    // Check if we already processed this file
+    const cached = processedFileCache.get(cacheKey);
+    if (cached) {
+      resolve(cached);
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result !== 'string') {
@@ -17,7 +30,17 @@ const fileToGenerativePart = (file: File) => {
       }
       const [header, data] = reader.result.split(',');
       const mimeType = header.match(/:(.*?);/)?.[1] ?? file.type;
-      resolve({ mimeType, data });
+
+      const result = { mimeType, data };
+
+      // Cache the processed file (limit cache size)
+      if (processedFileCache.size > 10) {
+        const firstKey = processedFileCache.keys().next().value;
+        processedFileCache.delete(firstKey);
+      }
+      processedFileCache.set(cacheKey, result);
+
+      resolve(result);
     };
     reader.onerror = (error) => reject(error);
     reader.readAsDataURL(file);
@@ -29,18 +52,35 @@ export const generateCharacterDescription = async (images: CharacterImage[]): Pr
 
   const contentParts: any[] = [{ text: prompt }];
 
-  for (const image of images) {
-    const imagePart = await fileToGenerativePart(image.photo);
+  // Process images in parallel for faster loading
+  const imagePromises = images.map(image => fileToGenerativePart(image.photo));
+  const processedImages = await Promise.all(imagePromises);
+
+  for (let i = 0; i < images.length; i++) {
+    const image = images[i];
+    const imagePart = processedImages[i];
+
     contentParts.push({ inlineData: { mimeType: imagePart.mimeType, data: imagePart.data } });
     if (image.description) {
       contentParts.push({ text: `User description for the image above: "${image.description}"` });
     }
   }
 
-  const response: GenerateContentResponse = await ai.models.generateContent({
+  // Ultra-fast character description with timeout
+  const generatePromise = ai.models.generateContent({
     model: 'gemini-2.5-flash',
     contents: { parts: contentParts },
+    config: {
+      maxTokens: 150, // Even smaller for speed
+      temperature: 0.5 // Lower temp for faster response
+    }
   });
+
+  const timeoutPromise = new Promise((_, reject) =>
+    setTimeout(() => reject(new Error('Character description timeout')), 15000)
+  );
+
+  const response: GenerateContentResponse = await Promise.race([generatePromise, timeoutPromise]) as GenerateContentResponse;
 
   return response.text.trim();
 };
@@ -48,11 +88,14 @@ export const generateCharacterDescription = async (images: CharacterImage[]): Pr
 export const splitStoryIntoPages = async (storyText: string, characterDescription: string): Promise<{ title: string; pages: StoryPage[] }> => {
   const prompt = splitStoryIntoPagesPrompt(storyText, characterDescription);
 
-  const response = await ai.models.generateContent({
+  // Ultra-fast story generation with aggressive timeout
+  const generatePromise = ai.models.generateContent({
     model: "gemini-2.5-flash",
     contents: prompt,
     config: {
       responseMimeType: "application/json",
+      maxTokens: 1200, // Reduced for speed
+      temperature: 0.6, // Lower for faster response
       responseSchema: {
         type: Type.OBJECT,
         properties: {
@@ -75,6 +118,12 @@ export const splitStoryIntoPages = async (storyText: string, characterDescriptio
     },
   });
 
+  const timeoutPromise = new Promise((_, reject) =>
+    setTimeout(() => reject(new Error('Story generation timeout')), 20000)
+  );
+
+  const response = await Promise.race([generatePromise, timeoutPromise]);
+
   try {
     return JSON.parse(response.text);
   } catch (error) {
@@ -87,11 +136,12 @@ export const splitStoryIntoPages = async (storyText: string, characterDescriptio
 export const generateStoryImage = async (prompt: string, baseImage: File): Promise<string> => {
   const imagePart = await fileToGenerativePart(baseImage);
 
-  // Create a more explicit instruction for the image editing model
-  const editInstruction = `Using the provided image as a base for the main character, transform it into a whimsical and colorful digital painting that illustrates the following scene for a children's storybook: "${prompt}"`;
+  // Shorter, simpler prompt for faster generation
+  const editInstruction = `Transform this into a simple colorful children's book illustration: "${prompt}"`;
   const textPart = { text: editInstruction };
 
-  const response = await ai.models.generateContent({
+  // Ultra-aggressive timeout for image generation
+  const generatePromise = ai.models.generateContent({
     model: 'gemini-2.5-flash-image-preview',
     contents: {
       parts: [
@@ -105,9 +155,16 @@ export const generateStoryImage = async (prompt: string, baseImage: File): Promi
       ],
     },
     config: {
-        responseModalities: [Modality.IMAGE, Modality.TEXT],
+      responseModalities: [Modality.IMAGE, Modality.TEXT],
+      maxTokens: 100, // Minimal tokens for speed
     },
   });
+
+  const timeoutPromise = new Promise((_, reject) =>
+    setTimeout(() => reject(new Error('Image generation timeout')), 8000) // Very aggressive 8s timeout
+  );
+
+  const response = await Promise.race([generatePromise, timeoutPromise]);
 
   // More robust response validation and extraction
   const candidate = response.candidates?.[0];

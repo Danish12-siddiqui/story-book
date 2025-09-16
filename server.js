@@ -27,6 +27,19 @@ app.use('/api/stories', storyRoutes);
 app.use('/api', paymentRoutes);
 
 // Start server
-app.listen(SERVER_CONFIG.PORT, () => {
+const server = app.listen(SERVER_CONFIG.PORT, () => {
   console.log(`Server running on http://localhost:${SERVER_CONFIG.PORT}`);
+});
+
+// Keep the server running
+server.on('error', (err) => {
+  console.error('Server error:', err);
+});
+
+// Graceful shutdown
+process.on('SIGTERM', () => {
+  console.log('SIGTERM received, shutting down gracefully');
+  server.close(() => {
+    console.log('Process terminated');
+  });
 });
