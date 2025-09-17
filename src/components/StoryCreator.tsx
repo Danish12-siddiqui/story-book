@@ -38,9 +38,16 @@ const StoryCreator: React.FC = () => {
   }, [navigate]);
   
   const handleGenerationError = useCallback((errorMessage: string) => {
+    // Check if the error is about credits
+    if (errorMessage.includes('credit') || errorMessage.includes('No story credits')) {
+      // Redirect to credits page instead of showing error
+      navigate('/credits');
+      return;
+    }
+    
     setError(errorMessage);
     setCurrentStep(StoryCreationStep.INPUT);
-  }, []);
+  }, [navigate]);
 
   switch (currentStep) {
     case StoryCreationStep.INPUT:
@@ -89,12 +96,22 @@ const StoryCreator: React.FC = () => {
                   </div>
                   <h1 className="text-2xl font-bold text-text-primary mb-4">Error Creating Story</h1>
                   <p className="text-text-secondary mb-4">{error}</p>
-                  <button 
-                    onClick={() => setError(null)}
-                    className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors"
-                  >
-                    Try Again
-                  </button>
+                  <div className="flex gap-4 justify-center">
+                    <button 
+                      onClick={() => setError(null)}
+                      className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors"
+                    >
+                      Try Again
+                    </button>
+                    {(error?.includes('credit') || error?.includes('No story credits')) && (
+                      <button 
+                        onClick={() => navigate('/credits')}
+                        className="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition-colors"
+                      >
+                        Get Credits
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

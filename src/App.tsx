@@ -8,6 +8,7 @@ import StoryReader from './components/StoryReader';
 import StoryReaderPDF from './components/StoryReaderPDF';
 import LandingPage from './components/LandingPage';
 import AuthPages from './components/AuthPages';
+import CreditsScreen from './components/CreditsScreen';
 
 
 
@@ -62,6 +63,12 @@ function AppRoutes() {
         </SignedIn>
       } />
       
+      <Route path="/credits" element={
+        <SignedIn>
+          <CreditsScreen />
+        </SignedIn>
+      } />
+      
       <Route path="/story/:storyId" element={
         <SignedIn>
           <StoryReader />
@@ -83,6 +90,12 @@ function AppRoutes() {
       } />
       
       <Route path="/create" element={
+        <SignedOut>
+          <Navigate to="/" replace />
+        </SignedOut>
+      } />
+      
+      <Route path="/credits" element={
         <SignedOut>
           <Navigate to="/" replace />
         </SignedOut>

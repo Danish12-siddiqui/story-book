@@ -1,5 +1,6 @@
 import React from 'react';
 import { UserButton } from '@clerk/clerk-react';
+import { Link } from 'react-router-dom';
 
 interface HeaderProps {
   showUserButton?: boolean;
@@ -28,6 +29,13 @@ const Header: React.FC<HeaderProps> = ({ showUserButton = true, additionalAction
             <button className="hidden md:flex items-center justify-center rounded-full bg-white p-2.5 text-text-muted transition-colors hover:bg-white/80">
               <span className="material-symbols-outlined">search</span>
             </button>
+            <Link 
+              to="/credits"
+              className="hidden md:flex items-center justify-center rounded-full bg-white p-2.5 text-text-muted transition-colors hover:bg-white/80"
+              title="Purchase Credits"
+            >
+              <span className="material-symbols-outlined">account_balance_wallet</span>
+            </Link>
             {additionalActions}
             <button className="hidden md:flex items-center justify-center rounded-full bg-white p-2.5 text-text-muted transition-colors hover:bg-white/80">
               <span className="material-symbols-outlined">settings</span>
