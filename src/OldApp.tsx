@@ -30,7 +30,7 @@ const App: React.FC = () => {
       setStorybook(result);
       setAppState(AppState.VIEWING_STORY);
     } else {
-      alert('There was an error generating your storybook. Please try again.');
+      console.error('There was an error generating your storybook. Please try again.');
       setAppState(AppState.CHARACTER_SETUP);
     }
   };

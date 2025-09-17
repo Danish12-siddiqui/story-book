@@ -27,7 +27,6 @@ const StoryCreator: React.FC = () => {
     if (!user?.id) {
       console.error('❌ User not logged in!');
       setError('You must be logged in to create a story');
-      alert('You must be logged in to create a story. Please sign in first.');
       return;
     }
 

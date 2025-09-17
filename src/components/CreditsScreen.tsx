@@ -155,7 +155,7 @@ const CreditsScreen: React.FC = () => {
 
   const handlePurchase = async (creditPackage: CreditPackage) => {
     if (!userId) {
-      alert('Please sign in to purchase credits.');
+      console.error('Please sign in to purchase credits.');
       return;
     }
 
@@ -188,7 +188,7 @@ const CreditsScreen: React.FC = () => {
       }
     } catch (error) {
       console.error('Failed to create checkout session:', error);
-      alert('Failed to start checkout. Please try again.');
+      console.error('Failed to start checkout. Please try again.');
     } finally {
       setLoadingPlan(null);
     }

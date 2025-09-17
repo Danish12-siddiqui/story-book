@@ -68,7 +68,7 @@ const StoryLibrary: React.FC = () => {
 
     // Check if already downloaded offline
     if (offlineStorage.isStoryOffline(storyId, user.id)) {
-      alert('📱 Story already available offline!');
+      console.log('📱 Story already available offline!');
       return;
     }
 
@@ -97,14 +97,14 @@ const StoryLibrary: React.FC = () => {
                   ));
 
                   // Show success notification
-                  alert('✅ Story downloaded for offline reading!');
+                  console.log('✅ Story downloaded for offline reading!');
                 } else {
                   throw new Error('Failed to save offline');
                 }
               }
             } catch (error) {
               console.error('Download failed:', error);
-              alert('❌ Download failed. Please try again.');
+              console.error('❌ Download failed. Please try again.');
 
               // Reset download status
               setStories(prev => prev.map(s =>

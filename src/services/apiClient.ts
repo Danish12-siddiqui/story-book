@@ -104,33 +104,30 @@ export const apiClient = {
       
       onProgress?.(50, 'Generating illustrations...');
       
-      // Step 3: SKIP IMAGES COMPLETELY for ultra-fast generation!
-      onProgress?.(60, 'Skipping images for speed...');
+      // Step 3: Generate images for each page
+      onProgress?.(60, 'Creating illustrations...');
 
-      // NO IMAGE GENERATION - Just create pages instantly!
-      const pagesWithImages = storyResult.pages.map(page => ({
-        ...page,
-        imageUrl: undefined // No images = INSTANT completion!
-      }));
-
-      // If user has character images, try generating images in background
-      // but DON'T WAIT for them - story completes immediately!
-      if (characterImages.length > 0) {
-        setTimeout(async () => {
-          console.log('Starting background image generation...');
-          // Try to generate images after story is already complete
-          for (const page of storyResult.pages) {
-            try {
+      const pagesWithImages = await Promise.all(
+        storyResult.pages.map(async (page, index) => {
+          try {
+            onProgress?.(60 + (index * 15 / storyResult.pages.length), `Illustrating page ${index + 1} of ${storyResult.pages.length}...`);
+            
+            if (characterImages.length > 0) {
               const imageUrl = await generateStoryImage(page.imagePrompt, characterImages[0].photo);
-              console.log(`Background image generated for page ${page.pageNumber}`);
-            } catch (error) {
-              console.log(`Background image failed for page ${page.pageNumber}`);
+              return { ...page, imageUrl };
+            } else {
+              // No character image available, skip image generation for this page
+              return { ...page, imageUrl: undefined };
             }
+          } catch (error) {
+            console.error(`Failed to generate image for page ${page.pageNumber}:`, error);
+            // Continue with story generation even if image fails
+            return { ...page, imageUrl: undefined };
           }
-        }, 100);
-      }
+        })
+      );
 
-      onProgress?.(80, 'Story ready - no images needed!');
+      onProgress?.(80, 'Illustrations complete!');
       
       onProgress?.(90, 'Saving your story...');
       

@@ -131,12 +131,12 @@ const StoryInputScreen: React.FC<StoryInputScreenProps> = ({ onSubmit }) => {
         console.log('✅ onSubmit called successfully!');
       } catch (error) {
         console.error('❌ Error calling onSubmit:', error);
-        alert('Error: ' + error);
+        console.error('Error: ' + error);
       }
     } else {
       console.error('❌ No onSubmit function provided!');
       console.log('📊 formData:', formData);
-      alert('❌ No onSubmit function - Story generation cannot start!');
+      console.error('❌ No onSubmit function - Story generation cannot start!');
     }
   };
 
@@ -186,7 +186,7 @@ const StoryInputScreen: React.FC<StoryInputScreenProps> = ({ onSubmit }) => {
                       console.log('Story plot:', storyPlot);
 
                       if (!storyPlot || storyPlot.trim() === '') {
-                        alert('❌ Please write a story plot first!');
+                        console.error('❌ Please write a story plot first!');
                         return;
                       }
 
@@ -324,7 +324,7 @@ const StoryInputScreen: React.FC<StoryInputScreenProps> = ({ onSubmit }) => {
                         e.preventDefault();
                         e.stopPropagation();
                         console.log('Choose Audio from Library clicked');
-                        alert('Choose from Audio Library feature coming soon!');
+                        console.log('Choose from Audio Library feature coming soon!');
                       }}
                     >
                       <span className="material-symbols-outlined text-3xl text-primary group-hover:scale-110 transition-transform">library_music</span>
@@ -350,7 +350,6 @@ const StoryInputScreen: React.FC<StoryInputScreenProps> = ({ onSubmit }) => {
                       return;
                     }
 
-                    alert('✅ Story generation will start now!');
                     console.log('✅ Calling handleSubmit...');
                     handleSubmit();
                   }}

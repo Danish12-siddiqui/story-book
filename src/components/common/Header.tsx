@@ -55,7 +55,7 @@ const Header: React.FC<HeaderProps> = ({ showUserButton = true, additionalAction
               className="hidden md:flex items-center justify-center rounded-full bg-white p-2.5 text-text-muted transition-colors hover:bg-white/80"
               onClick={() => {
                 // Open settings modal or navigate to settings
-                alert('Settings panel coming soon! 🔧\n\nFeatures planned:\n• Account settings\n• Story preferences\n• Theme selection\n• Export options');
+                console.log('Settings panel coming soon! 🔧');
               }}
               title="Settings"
             >

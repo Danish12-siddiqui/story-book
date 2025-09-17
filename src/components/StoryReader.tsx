@@ -280,7 +280,7 @@ const StoryReader: React.FC = () => {
       
     } catch (error) {
       console.error('Download failed:', error);
-      alert('Failed to generate PDF. Please try again.');
+      console.error('Failed to generate PDF. Please try again.');
     } finally {
       setIsDownloading(false);
     }
