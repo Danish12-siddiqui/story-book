@@ -4,18 +4,10 @@ import { useAuth } from '@clerk/clerk-react';
 import { Check, Star, Loader, Coins, CreditCard, AlertTriangle, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Header from './common/Header';
-import { PaymentService } from '../services/paymentService';
+import { CreditsApi } from '../services/creditsApi';
 
-interface Product {
-  product_id: string;
-  name: string;
-  description?: string;
-  price?: number;
-  price_detail?: {
-    price: number;
-    payment_frequency_interval?: string;
-  };
-}
+// Product types - using any to avoid complex DodoPayments type conflicts
+
 
 interface CreditPackage {
   id: string;
@@ -35,10 +27,10 @@ interface UserCredits {
 }
 
 const CreditsScreen: React.FC = () => {
-  const { getToken, userId } = useAuth();
+  const { userId } = useAuth();
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
   const [userCredits, setUserCredits] = useState<UserCredits | null>(null);
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<any[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [loadingCredits, setLoadingCredits] = useState(true);
 
@@ -95,22 +87,15 @@ const CreditsScreen: React.FC = () => {
     if (!userId) return;
     
     try {
-      const token = await getToken();
-      const response = await fetch('/api/users/credits', {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-
-      if (response.ok) {
-        const result = await response.json();
-        if (result.success) {
-          setUserCredits({
-            freeCredits: result.freeCredits,
-            paidCredits: result.paidCredits,
-            totalCredits: result.totalCredits
-          });
-        }
+      const result = await CreditsApi.getUserCredits(userId);
+      if (result.success) {
+        setUserCredits({
+          freeCredits: result.freeCredits || 0,
+          paidCredits: result.paidCredits || 0,
+          totalCredits: result.totalCredits || 0
+        });
+      } else {
+        console.error('Failed to fetch user credits:', result.error);
       }
     } catch (error) {
       console.error('Failed to fetch user credits:', error);
@@ -121,9 +106,19 @@ const CreditsScreen: React.FC = () => {
 
   const fetchProducts = async () => {
     try {
-      const result = await PaymentService.getProducts();
-      if (result.success && result.products?.items) {
-        setProducts(result.products.items);
+      console.log('Fetching products from CreditsApi...');
+      const result = await CreditsApi.getProducts();
+      console.log('Products result:', result);
+      
+      if (result.success && result.products) {
+        // Handle the case where products might be an array or have an items property
+        const productItems = Array.isArray(result.products) 
+          ? result.products 
+          : result.products.items || [];
+        console.log('Product items:', productItems);
+        setProducts(productItems);
+      } else {
+        console.log('No products found or fetch failed:', result);
       }
     } catch (error) {
       console.error('Failed to fetch products:', error);
@@ -132,7 +127,7 @@ const CreditsScreen: React.FC = () => {
     }
   };
 
-  const transformProductToPackage = (product: Product): CreditPackage => {
+  const transformProductToPackage = (product: any): CreditPackage => {
     const priceAmount = product.price_detail?.price || product.price || 0;
     const credits = extractCreditsFromName(product.name) || 10;
     
@@ -152,7 +147,8 @@ const CreditsScreen: React.FC = () => {
     };
   };
 
-  const extractCreditsFromName = (name: string): number => {
+  const extractCreditsFromName = (name: string | null | undefined): number => {
+    if (!name) return 10;
     const match = name.match(/(\d+)/);
     return match ? parseInt(match[1], 10) : 10;
   };
@@ -168,16 +164,16 @@ const CreditsScreen: React.FC = () => {
     try {
       // If this is a Dodo Payments product, create checkout session
       if (creditPackage.productId) {
-        const result = await PaymentService.createCheckoutSession(userId, {
+        const result = await CreditsApi.createCheckoutSession(userId, {
           product_cart: [{
             product_id: creditPackage.productId,
             quantity: 1
           }],
-          success_url: `${window.location.origin}/library?purchase=success`,
-          cancel_url: `${window.location.origin}/credits?purchase=cancelled`,
+          return_url: `${window.location.origin}/library?purchase=success`,
           metadata: {
             userId: userId,
-            credits: creditPackage.credits.toString()
+            credits: creditPackage.credits.toString(),
+            cancelUrl: `${window.location.origin}/credits?purchase=cancelled`
           }
         });
 
@@ -187,8 +183,8 @@ const CreditsScreen: React.FC = () => {
           throw new Error(result.error);
         }
       } else {
-        // Handle default packages (you may want to implement this)
-        alert('This credit package is not available yet. Please try again later.');
+        // Handle default packages - redirect to a simple payment page or integrate with existing system
+        window.location.href = `/payment?package=${encodeURIComponent(creditPackage.id)}&credits=${creditPackage.credits}&amount=${encodeURIComponent(creditPackage.price)}`;
       }
     } catch (error) {
       console.error('Failed to create checkout session:', error);
@@ -199,16 +195,18 @@ const CreditsScreen: React.FC = () => {
   };
 
   const getCreditStatusColor = () => {
-    if (!userCredits) return "text-gray-500";
-    if (userCredits.totalCredits <= 0) return "text-red-500";
-    if (userCredits.totalCredits < 5) return "text-yellow-500";
+    const totalCredits = userCredits?.totalCredits ?? 0;
+    if (loadingCredits) return "text-gray-500";
+    if (totalCredits <= 0) return "text-red-500";
+    if (totalCredits < 5) return "text-yellow-500";
     return "text-green-500";
   };
 
   const getCreditStatusIcon = () => {
-    if (!userCredits) return <Coins className="w-5 h-5" />;
-    if (userCredits.totalCredits <= 0) return <AlertTriangle className="w-5 h-5" />;
-    if (userCredits.totalCredits < 5) return <AlertTriangle className="w-5 h-5" />;
+    const totalCredits = userCredits?.totalCredits ?? 0;
+    if (loadingCredits) return <Coins className="w-5 h-5" />;
+    if (totalCredits <= 0) return <AlertTriangle className="w-5 h-5" />;
+    if (totalCredits < 5) return <AlertTriangle className="w-5 h-5" />;
     return <Coins className="w-5 h-5" />;
   };
 
@@ -311,12 +309,12 @@ const CreditsScreen: React.FC = () => {
 
               {/* Call to action for users with no credits */}
               {!loadingCredits && (userCredits?.totalCredits ?? 0) <= 0 && (
-                <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
-                  <div className="flex items-center text-red-700">
-                    <AlertTriangle className="w-4 h-4 mr-2" />
-                    <span className="text-sm font-medium">No credits remaining</span>
+                <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                  <div className="flex items-center text-amber-700">
+                    <Coins className="w-4 h-4 mr-2" />
+                    <span className="text-sm font-medium">Ready to create stories?</span>
                   </div>
-                  <p className="text-red-600 text-xs mt-1">
+                  <p className="text-amber-600 text-xs mt-1">
                     Purchase credits below to start creating amazing stories!
                   </p>
                 </div>
@@ -332,8 +330,19 @@ const CreditsScreen: React.FC = () => {
             <p className="text-gray-500">Loading credit packages...</p>
           </div>
         ) : (
-          <div className="grid md:grid-cols-3 gap-8 mb-12">
-            {creditPackages.map((creditPackage, index) => (
+          <>
+            {products.length === 0 && (
+              <div className="mb-8 p-4 bg-blue-50 border border-blue-200 rounded-lg text-center">
+                <p className="text-blue-700 text-sm">
+                  <strong>Note:</strong> No Dodo Payments products configured. Using default packages below.
+                </p>
+                <p className="text-blue-600 text-xs mt-1">
+                  To use Dodo Payments, configure products in your Dodo Payments dashboard and ensure API keys are set.
+                </p>
+              </div>
+            )}
+            <div className="grid md:grid-cols-3 gap-8 mb-12">
+              {creditPackages.map((creditPackage, index) => (
               <motion.div
                 key={creditPackage.id}
                 initial={{ opacity: 0, y: 20 }}
@@ -407,8 +416,9 @@ const CreditsScreen: React.FC = () => {
                   )}
                 </motion.button>
               </motion.div>
-            ))}
-          </div>
+              ))}
+            </div>
+          </>
         )}
 
         {/* Additional Information */}

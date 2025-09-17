@@ -1,0 +1,28 @@
+{
+  "name": "StoryTime AI - Offline Story Reader",
+  "short_name": "StoryTime AI",
+  "description": "Create and read magical AI-generated stories offline",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f9f6f4",
+  "theme_color": "#EE7C2B",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["education", "entertainment", "books"],
+  "lang": "en",
+  "scope": "/",
+  "prefer_related_applications": false
+}

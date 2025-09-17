@@ -19,14 +19,24 @@ const StoryCreator: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const handleStorySubmit = (data: StoryInputData) => {
+    console.log('🚀🚀🚀 STORY CREATOR handleStorySubmit called!', data);
+    console.log('🔑 User:', user);
+    console.log('🔑 User ID:', user?.id);
+    console.log('📊 Current step before:', currentStep);
+
     if (!user?.id) {
+      console.error('❌ User not logged in!');
       setError('You must be logged in to create a story');
+      alert('You must be logged in to create a story. Please sign in first.');
       return;
     }
-    
+
+    console.log('✅ User is logged in, starting story generation...');
+    console.log('📊 Setting step to GENERATING');
     setError(null);
     setStoryData(data);
     setCurrentStep(StoryCreationStep.GENERATING);
+    console.log('📊 Step should now be GENERATING');
   };
 
   const handleGenerationComplete = useCallback(() => {

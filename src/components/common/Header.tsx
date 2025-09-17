@@ -26,7 +26,21 @@ const Header: React.FC<HeaderProps> = ({ showUserButton = true, additionalAction
       <div className="flex items-center gap-4">
         {showUserButton ? (
           <>
-            <button className="hidden md:flex items-center justify-center rounded-full bg-white p-2.5 text-text-muted transition-colors hover:bg-white/80">
+            <button
+              className="hidden md:flex items-center justify-center rounded-full bg-white p-2.5 text-text-muted transition-colors hover:bg-white/80"
+              onClick={() => {
+                // Navigate to library and focus on search
+                window.location.href = '/library?show=library';
+                // Focus search input after navigation
+                setTimeout(() => {
+                  const searchInput = document.querySelector('input[placeholder*="search"]') as HTMLInputElement;
+                  if (searchInput) {
+                    searchInput.focus();
+                  }
+                }, 100);
+              }}
+              title="Search Stories"
+            >
               <span className="material-symbols-outlined">search</span>
             </button>
             <Link 
@@ -37,7 +51,14 @@ const Header: React.FC<HeaderProps> = ({ showUserButton = true, additionalAction
               <span className="material-symbols-outlined">account_balance_wallet</span>
             </Link>
             {additionalActions}
-            <button className="hidden md:flex items-center justify-center rounded-full bg-white p-2.5 text-text-muted transition-colors hover:bg-white/80">
+            <button
+              className="hidden md:flex items-center justify-center rounded-full bg-white p-2.5 text-text-muted transition-colors hover:bg-white/80"
+              onClick={() => {
+                // Open settings modal or navigate to settings
+                alert('Settings panel coming soon! 🔧\n\nFeatures planned:\n• Account settings\n• Story preferences\n• Theme selection\n• Export options');
+              }}
+              title="Settings"
+            >
               <span className="material-symbols-outlined">settings</span>
             </button>
             <UserButton 
